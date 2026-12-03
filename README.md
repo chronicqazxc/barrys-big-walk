@@ -1,0 +1,41 @@
+# Barry's Big Walk (NES)
+
+A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an original game in the classic side-scrolling style (run, jump, stomp, blocks with prizes), not a copy of any existing game.
+
+**ROM:** `build/barrys_big_walk.nes` (iNES, mapper 0 / NROM-256, 32 KB PRG + 8 KB CHR, vertical mirroring). Runs in any NES emulator (Mesen, FCEUX, Nestopia, RetroArch) and on flash carts.
+
+## Controls
+| Button | Action |
+|---|---|
+| D-pad left/right | walk |
+| A | jump (hold for a higher jump) |
+| B | bark (stuns enemies in front); hold B to run |
+| Start | start / pause |
+
+## Game
+- 3 stages: 1-1 PARK, 1-2 RIVERSIDE, 1-3 TEMPLE STREET. Reach Barry's doghouse at the end.
+- Paw boxes: hit from below for a bone. Some give a **red bandana** (power-up): it absorbs one hit.
+- Bones: 10 points each, 100 bones = extra life.
+- Enemies: robot vacuum (stomp or bark), pigeon (flying; stomp or bark), hedgehog (spiky: **bark only**).
+- Midpoint checkpoint in each stage. Time bonus at the doghouse.
+- **Balloon rescue (this `game-ballon` version):** falling into a pit or the river no longer costs a life. A basket under a big bunch of pink and gold balloons (seven 16x16 balloons) catches Barry (sprite palettes 1 and 3 switch red->pink and orange->gold only while the rescue is on screen), confetti bursts, and he floats off the top of the screen. The stage reloads at the stage start (or at the midpoint checkpoint once passed), with enemies, boxes and the timer reset. The balloons then lower him back and the empty basket floats away (1 s of blinking safety). Enemies, spikes and the timer still cost a life; at 0 lives it is GAME OVER and the game restarts from the title.
+- Title and ending screens show a 4-colour NES portrait made from a real photo of Barry (`lora/barry/work/facecrops/f_16.png`).
+
+## Files
+- `gen_assets.py`: draws all graphics (CHR), builds the 3 level maps, palettes, music and sound effects -> `build/chr.bin`, `build/assets.h`, previews `build/*_preview.png`.
+- `game.c`: game logic (C, cc65). `crt0.s`: startup, NMI (OAM DMA, column streaming, sprite-0 HUD split), joypad. `barry.cfg`: linker map.
+- `build.sh`: builds the ROM (Git Bash). Needs cc65 in `C:\Users\chronicqazxc\comfy-tools\cc65`.
+- Balloon code: `game.c` pstate 3 (carried up) / 4 (lowered back), `draw_rig`, `confetti_tick`; `play_level()` returns 2 after a rescue and `main()` replays the stage without the card. Art in `gen_assets.py`: `BAL_RED`/`BAL_GOLD` (16x16 balloons), `BASKET`, `CONF` sprites, `CROW1/2` (pigeon).
+- `test/`: headless tests with jsnes (`run.js` scripted input + screenshots, `lag.js` slowdown profiler, `planner.js` lookahead bot that plays the levels).
+
+## Rebuild
+```sh
+sh build.sh
+```
+
+## Editing Barry's sprite
+Barry's 4 frames (idle, run1, run2, jump; 24x16) are in `barry_sprite.json`. Edit them in the browser:
+```sh
+../../.venv/Scripts/python.exe -I sprite_editor.py   # then open http://127.0.0.1:8767/
+```
+Pencil/fill/picker, undo, onion skin, live NES-colour preview with game timing, Save, and **Build ROM** (runs `build.sh`). The JSON can also be edited directly; the open page reloads it. Each save backs up the previous version to `build/sprite_history/`.

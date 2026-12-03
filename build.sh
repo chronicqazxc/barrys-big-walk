@@ -1,0 +1,12 @@
+#!/bin/sh
+# Builds build/barrys_big_walk.nes  (Git Bash)
+set -e
+cd "$(dirname "$0")"
+export CC65_HOME=/c/Users/chronicqazxc/comfy-tools/cc65
+BIN=$CC65_HOME/bin
+../../.venv/Scripts/python.exe -I gen_assets.py
+$BIN/cc65.exe -Oirs -t nes game.c -o build/game.s
+$BIN/ca65.exe -t nes build/game.s -o build/game.o
+$BIN/ca65.exe -t nes -I $CC65_HOME/asminc crt0.s -o build/crt0.o
+$BIN/ld65.exe -C barry.cfg -o build/barrys_big_walk.nes build/crt0.o build/game.o $CC65_HOME/lib/nes.lib -m build/map.txt -Ln build/labels.txt
+ls -l build/barrys_big_walk.nes

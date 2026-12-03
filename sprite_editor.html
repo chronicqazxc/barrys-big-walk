@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Barry sprite editor</title>
+<style>
+:root{--bg:#17181b;--panel:#202227;--line:#33363d;--txt:#e8e8ea;--dim:#9a9ca3;--acc:#ffc83d;--bad:#ff5a5a;--ok:#6fd38a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:16px;margin:0 8px 0 0;font-weight:600}
+#status{font-size:13px;color:var(--dim)}#status.dirty{color:var(--acc)}#status.err{color:var(--bad)}#status.ok{color:var(--ok)}
+button{background:#2c2f36;color:var(--txt);border:1px solid #42464f;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+button:hover{background:#363a42}button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button.primary{background:#3a3220;border-color:#7a6430}
+.spacer{flex:1}
+main{display:grid;grid-template-columns:auto 1fr;gap:16px;padding:16px}
+.col{display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 8px;font-weight:600}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#frames button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px}
+#frames canvas{image-rendering:pixelated;width:72px;height:48px;background:#3cbcfc}
+.sw{width:34px;height:34px;border-radius:6px;padding:0;position:relative}
+.sw span{position:absolute;right:3px;bottom:1px;font-size:10px;color:#888;text-shadow:0 0 2px #000}
+#ed{image-rendering:pixelated;cursor:crosshair;border-radius:4px;touch-action:none;display:block}
+#info{font-size:12px;color:var(--dim);min-height:18px;margin-top:6px}
+#viol{font-size:12px;color:var(--bad)}
+#pv{image-rendering:pixelated;border-radius:4px;display:block;max-width:100%}
+pre{background:#111;border-radius:6px;padding:8px;font-size:12px;max-height:200px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
+#banner{display:none;background:#3a2b10;border-bottom:1px solid #7a6430;padding:8px 16px;gap:10px;align-items:center}
+#chrimg{image-rendering:pixelated;max-width:100%;margin-top:8px;display:none}
+.help{font-size:12px;color:var(--dim)}
+kbd{background:#2c2f36;border:1px solid #444;border-radius:3px;padding:0 4px;font-size:11px}
+label{font-size:13px;color:var(--dim);display:flex;gap:4px;align-items:center}
+select{background:#2c2f36;color:var(--txt);border:1px solid #42464f;border-radius:6px;padding:5px}
+</style></head><body>
+<header>
+  <h1 data-i18n="title">Barry sprite editor</h1>
+  <span id="status">loading…</span>
+  <span class="spacer"></span>
+  <label><span data-i18n="lang">Language</span> <select id="lang"><option value="en">English</option><option value="zh-TW">繁體中文（台灣）</option><option value="ko">한국어</option></select></label>
+  <button id="undo" title="Ctrl+Z" data-i18n="undo">Undo</button><button id="redo" title="Ctrl+Y" data-i18n="redo">Redo</button>
+  <button id="save" class="primary" title="Ctrl+S" data-i18n="save">Save</button>
+  <button id="build" data-i18n="build" data-i18n-title="buildTip">Build ROM</button>
+</header>
+<div id="banner"><span data-i18n="banner"></span>
+  <button id="takeDisk" data-i18n="takeDisk"></button><button id="keepMine" data-i18n="keepMine"></button></div>
+<main>
+  <div class="col">
+    <div class="panel"><h2 data-i18n="frames"></h2><div id="frames" class="row"></div>
+      <div class="row" style="margin-top:8px"><button id="bandMode" data-i18n="bandMode"></button><button id="bandReset" data-i18n="bandReset" style="display:none"></button>
+        <span id="bandPosBox" class="row" style="display:none"><span class="help" data-i18n="bandPos"></span>
+          <label>x <input type="number" id="bandX" min="0" max="16" style="width:48px"></label><label>y <input type="number" id="bandY" min="0" max="8" style="width:48px"></label></span>
+        <span id="bandHelp" class="help" data-i18n="bandHelp" style="display:none"></span></div></div>
+    <div class="panel">
+      <div class="row" style="margin-bottom:10px">
+        <span id="swatches" class="row"></span>
+        <span style="width:12px"></span>
+        <button data-tool="pen" class="on" title="B" data-i18n="pencil"></button>
+        <button data-tool="fill" title="G" data-i18n="fill"></button>
+        <button data-tool="pick" title="I" data-i18n="picker"></button>
+        <span style="width:12px"></span>
+        <label><input type="checkbox" id="onion"> <span data-i18n="onion"></span></label>
+        <select id="onionSrc"></select>
+      </div>
+      <canvas id="ed"></canvas>
+      <div id="info">&nbsp;</div><div id="viol"></div>
+      <div class="row" style="margin-top:8px">
+        <span class="help" data-i18n="shiftFrame"></span>
+        <button data-shift="-1,0">←</button><button data-shift="1,0">→</button><button data-shift="0,-1">↑</button><button data-shift="0,1">↓</button>
+        <span style="width:12px"></span>
+        <button id="copyF" data-i18n="copyF"></button><button id="pasteF" data-i18n="pasteF"></button><button id="mirrorF" data-i18n="mirrorF"></button>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="panel"><h2 data-i18n="preview"></h2>
+      <div class="row" style="margin-bottom:8px">
+        <select id="pvMode"><option value="walk" data-i18n="walk"></option><option value="idle" data-i18n="idleM"></option><option value="jump" data-i18n="jumpM"></option><option value="bark" data-i18n="barkM"></option><option value="all" data-i18n="allM"></option></select>
+        <select id="pvSky"><option value="#3cbcfc" data-i18n="sky1"></option><option value="#6888fc" data-i18n="sky2"></option><option value="#6844fc" data-i18n="sky3"></option><option value="#000000" data-i18n="black"></option></select>
+        <label><input type="checkbox" id="pvLeft"> <span data-i18n="faceLeft"></span></label>
+        <label><input type="checkbox" id="pvBand"> <span data-i18n="bandana"></span></label>
+        <select id="pvScale"><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
+      </div>
+      <canvas id="pv"></canvas>
+    </div>
+    <div class="panel"><h2 data-i18n="buildH"></h2>
+      <div class="help" data-i18n="buildHelp"></div>
+      <pre id="log" style="display:none"></pre>
+      <img id="chrimg" alt="barry_preview.png from the build">
+    </div>
+    <div class="panel"><h2 data-i18n="rulesH"></h2>
+      <div class="help" data-i18n="rulesHelp"></div>
+    </div>
+  </div>
+</main>
+<script>
+const W = 24, H = 16, Z = 26, NAMES = ['idle', 'run1', 'run2', 'jump', 'bark', 'idle_left', 'run1_left', 'run2_left', 'jump_left', 'bark_left'];
+const mirrorRows = rows => rows.map(r => r.slice().reverse());
+const COL = { '.': null, K: '#000000', W: '#fcfcfc', T: '#881400', R: '#f83800' };
+const I18N = {
+  en: {
+    title: 'Barry sprite editor', lang: 'Language', undo: 'Undo', redo: 'Redo', save: 'Save', build: 'Build ROM', buildTip: 'Save, then run build.sh',
+    banner: 'barry_sprite.json changed on disk (maybe Claude edited it) while you have unsaved edits.',
+    takeDisk: 'Load disk version', keepMine: 'Keep mine (overwrite on save)',
+    frames: 'Frames', pencil: 'Pencil', fill: 'Fill', picker: 'Picker', onion: 'onion skin', shiftFrame: 'Shift frame:', copyF: 'Copy frame', pasteF: 'Paste frame', mirrorF: 'Mirror from other side',
+    preview: 'Preview (NES colours, game timing)', walk: 'Walk cycle', idleM: 'Idle', jumpM: 'Jump', barkM: 'Bark', allM: 'All frames',
+    sky1: '1-1 Park sky', sky2: '1-2 Riverside sky', sky3: '1-3 Temple Street sky', black: 'Black', faceLeft: 'face left', bandana: 'bandana',
+    buildH: 'Build', buildHelp: 'Build ROM saves, regenerates graphics and rebuilds <code>build/barrys_big_walk.nes</code>. The CHR preview below comes from the real build.',
+    rulesH: 'Rules and keys',
+    rulesHelp: '24×16 per frame, 3×2 hardware tiles. Red (R) only inside the <b>collar tile</b> (red dashed box), brown (T) never inside it: that tile uses a different NES palette. Violations are marked ✕ and block saving.<br><br><kbd>0</kbd>–<kbd>4</kbd> colour · <kbd>B</kbd> pencil · <kbd>G</kbd> fill · <kbd>I</kbd> picker · right-click erase · <kbd>[</kbd> <kbd>]</kbd> frame · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd> · <kbd>Ctrl+S</kbd> save<br>The file is <code>game/barry_sprite.json</code>; edits made to it outside this page load automatically.',
+    c: ['transparent', 'black', 'white', 'brown', 'red (collar)'],
+    st_loading: 'loading…', st_loaded: 'loaded', st_unsaved: 'unsaved changes', st_copied: 'copied {f}', st_cannot: 'cannot save: fix the ✕ pixels first',
+    st_conflict: 'not saved: file changed on disk', st_saveFail: 'save failed: {e}', st_saved: 'saved {t}', st_disk: 'loaded disk version',
+    st_force: 'unsaved changes (will overwrite disk)', st_reloaded: 'reloaded: file changed on disk {t}', st_noServer: 'server not reachable (is sprite_editor.py running?)',
+    st_built: 'ROM built', st_buildFail: 'build failed', building: 'Building…', runBuild: 'running build.sh…', logOk: 'BUILD OK', logFail: 'BUILD FAILED',
+    viol: '{n} pixel(s) break the collar-tile palette rule (marked ✕)', info: 'x {x}, y {y} · tile ({tx},{ty}){c} · {name}', collar: ' · collar tile',
+    bandMode: 'Bandana', bandHelp: 'Editing the bandana power-up: an 8×8 sprite drawn on top of Barry (orange dashed box). Only that box can be painted; transparent shows Barry underneath. Colours: transparent, black, white, red. Left-facing frames use the mirrored position.',
+    bandReset: 'Clear bandana', st_bandReset: 'bandana cleared for {f}', bandPos: 'Position (facing right):',
+  },
+  'zh-TW': {
+    title: 'Barry 像素圖編輯器', lang: '語言', undo: '復原', redo: '重做', save: '儲存', build: '建置 ROM', buildTip: '先儲存，再執行 build.sh',
+    banner: 'barry_sprite.json 已在磁碟上被修改（可能是 Claude 編輯的），而你還有未儲存的變更。',
+    takeDisk: '載入磁碟版本', keepMine: '保留我的（儲存時覆蓋）',
+    frames: '影格', pencil: '鉛筆', fill: '填滿', picker: '取色', onion: '洋蔥皮', shiftFrame: '移動影格：', copyF: '複製影格', pasteF: '貼上影格', mirrorF: '從另一側鏡像',
+    preview: '預覽（NES 顏色、遊戲速度）', walk: '走路循環', idleM: '站立', jumpM: '跳躍', barkM: '吠叫', allM: '全部影格',
+    sky1: '1-1 公園天空', sky2: '1-2 河濱天空', sky3: '1-3 廟街天空', black: '黑色', faceLeft: '面向左', bandana: '領巾',
+    buildH: '建置', buildHelp: '「建置 ROM」會先儲存、重新產生圖形並重建 <code>build/barrys_big_walk.nes</code>。下方的 CHR 預覽圖來自實際建置結果。',
+    rulesH: '規則與快捷鍵',
+    rulesHelp: '每個影格 24×16，由 3×2 個硬體圖塊組成。紅色（R）只能用在<b>項圈圖塊</b>（紅色虛線框）內，棕色（T）不能出現在該圖塊內：這個圖塊使用不同的 NES 調色盤。違規的像素會標示 ✕，並且無法儲存。<br><br><kbd>0</kbd>–<kbd>4</kbd> 顏色 · <kbd>B</kbd> 鉛筆 · <kbd>G</kbd> 填滿 · <kbd>I</kbd> 取色 · 右鍵 擦除 · <kbd>[</kbd> <kbd>]</kbd> 切換影格 · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd> · <kbd>Ctrl+S</kbd> 儲存<br>檔案是 <code>game/barry_sprite.json</code>；在此頁面以外對它的修改會自動載入。',
+    c: ['透明', '黑色', '白色', '棕色', '紅色（項圈）'],
+    st_loading: '載入中…', st_loaded: '已載入', st_unsaved: '有未儲存的變更', st_copied: '已複製 {f}', st_cannot: '無法儲存：請先修正標示 ✕ 的像素',
+    st_conflict: '未儲存：磁碟上的檔案已變更', st_saveFail: '儲存失敗：{e}', st_saved: '已儲存 {t}', st_disk: '已載入磁碟版本',
+    st_force: '有未儲存的變更（將覆蓋磁碟檔案）', st_reloaded: '已重新載入：磁碟上的檔案已變更 {t}', st_noServer: '無法連線到伺服器（sprite_editor.py 有在執行嗎？）',
+    st_built: 'ROM 建置完成', st_buildFail: '建置失敗', building: '建置中…', runBuild: '正在執行 build.sh…', logOk: '建置成功', logFail: '建置失敗',
+    viol: '{n} 個像素違反項圈圖塊的調色盤規則（標示 ✕）', info: 'x {x}, y {y} · 圖塊 ({tx},{ty}){c} · {name}', collar: ' · 項圈圖塊',
+    bandMode: '領巾', bandHelp: '正在編輯領巾道具：一個疊在 Barry 上方的 8×8 小圖（橘色虛線框）。只能在框內作畫；透明處會露出底下的 Barry。可用顏色：透明、黑、白、紅。面向左的影格使用鏡像位置。',
+    bandReset: '清除領巾', st_bandReset: '已清除 {f} 的領巾', bandPos: '位置（面向右）：',
+  },
+  ko: {
+    title: 'Barry 스프라이트 편집기', lang: '언어', undo: '실행 취소', redo: '다시 실행', save: '저장', build: 'ROM 빌드', buildTip: '저장한 후 build.sh 실행',
+    banner: '저장하지 않은 변경 사항이 있는 동안 barry_sprite.json이 디스크에서 변경되었습니다 (Claude가 편집했을 수 있음).',
+    takeDisk: '디스크 버전 불러오기', keepMine: '내 것 유지 (저장 시 덮어쓰기)',
+    frames: '프레임', pencil: '연필', fill: '채우기', picker: '스포이트', onion: '어니언 스킨', shiftFrame: '프레임 이동:', copyF: '프레임 복사', pasteF: '프레임 붙여넣기', mirrorF: '반대쪽에서 미러링',
+    preview: '미리보기 (NES 색상, 게임 타이밍)', walk: '걷기 사이클', idleM: '대기', jumpM: '점프', barkM: '짖기', allM: '모든 프레임',
+    sky1: '1-1 공원 하늘', sky2: '1-2 강변 하늘', sky3: '1-3 사원 거리 하늘', black: '검정', faceLeft: '왼쪽 보기', bandana: '반다나',
+    buildH: '빌드', buildHelp: '‘ROM 빌드’는 저장 후 그래픽을 다시 생성하고 <code>build/barrys_big_walk.nes</code>를 다시 빌드합니다. 아래 CHR 미리보기는 실제 빌드 결과입니다.',
+    rulesH: '규칙과 단축키',
+    rulesHelp: '프레임당 24×16, 하드웨어 타일 3×2개. 빨강(R)은 <b>목줄 타일</b>(빨간 점선 상자) 안에서만 쓸 수 있고, 갈색(T)은 그 안에 쓸 수 없습니다: 이 타일은 다른 NES 팔레트를 사용합니다. 규칙 위반은 ✕로 표시되며 저장할 수 없습니다.<br><br><kbd>0</kbd>–<kbd>4</kbd> 색상 · <kbd>B</kbd> 연필 · <kbd>G</kbd> 채우기 · <kbd>I</kbd> 스포이트 · 오른쪽 클릭 지우기 · <kbd>[</kbd> <kbd>]</kbd> 프레임 · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd> · <kbd>Ctrl+S</kbd> 저장<br>파일은 <code>game/barry_sprite.json</code>입니다. 이 페이지 밖에서 수정하면 자동으로 다시 불러옵니다.',
+    c: ['투명', '검정', '흰색', '갈색', '빨강 (목줄)'],
+    st_loading: '불러오는 중…', st_loaded: '불러옴', st_unsaved: '저장하지 않은 변경 사항', st_copied: '{f} 복사됨', st_cannot: '저장 불가: 먼저 ✕ 픽셀을 고치세요',
+    st_conflict: '저장 안 됨: 디스크의 파일이 변경됨', st_saveFail: '저장 실패: {e}', st_saved: '{t} 저장됨', st_disk: '디스크 버전을 불러옴',
+    st_force: '저장하지 않은 변경 사항 (디스크를 덮어씀)', st_reloaded: '다시 불러옴: 디스크의 파일이 변경됨 {t}', st_noServer: '서버에 연결할 수 없음 (sprite_editor.py가 실행 중인가요?)',
+    st_built: 'ROM 빌드 완료', st_buildFail: '빌드 실패', building: '빌드 중…', runBuild: 'build.sh 실행 중…', logOk: '빌드 성공', logFail: '빌드 실패',
+    viol: '{n}개 픽셀이 목줄 타일 팔레트 규칙을 위반함 (✕ 표시)', info: 'x {x}, y {y} · 타일 ({tx},{ty}){c} · {name}', collar: ' · 목줄 타일',
+    bandMode: '반다나', bandHelp: '반다나 파워업 편집 중: Barry 위에 겹쳐 그리는 8×8 스프라이트(주황 점선 상자)입니다. 상자 안만 칠할 수 있고, 투명한 곳은 아래의 Barry가 보입니다. 색상: 투명, 검정, 흰색, 빨강. 왼쪽 보기 프레임은 좌우 반전된 위치를 씁니다.',
+    bandReset: '반다나 지우기', st_bandReset: '{f} 반다나 지움', bandPos: '위치 (오른쪽 보기):',
+  },
+};
+const LANGS = Object.keys(I18N);
+let lang = localStorage.getItem('barryEditorLang');
+if (!I18N[lang]) { const n = (navigator.language || 'en').toLowerCase(); lang = n.startsWith('zh') ? 'zh-TW' : n.startsWith('ko') ? 'ko' : 'en'; }
+function t(k, v) { let s = I18N[lang][k] ?? I18N.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split('{' + a + '}').join(b); return s; }
+const cname = c => I18N[lang].c[KEYS.indexOf(c)];
+function applyLang() {
+  document.documentElement.lang = lang; document.title = t('title'); $('lang').value = lang;
+  document.querySelectorAll('[data-i18n]').forEach(e => e.innerHTML = t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-title]').forEach(e => e.title = t(e.dataset.i18nTitle));
+  document.querySelectorAll('.sw').forEach(b => b.title = `${I18N[lang].c[+b.dataset.ci]} (${b.dataset.ci})`);
+  if (lastStatus) setStatus(...lastStatus);
+  if (frames.idle) drawEditor();
+}
+function initLang() { $('lang').onchange = e => { lang = e.target.value; localStorage.setItem('barryEditorLang', lang); applyLang(); }; applyLang(); }
+
+const KEYS = ['.', 'K', 'W', 'T', 'R'];
+let band = {}, bandMode = false, bandPos = [14, 7];
+let frames = {}, cur = 'idle', color = 'W', tool = 'pen', dirty = false, baseMtime = 0, force = false;
+let undoS = [], redoS = [], clip = null, painting = false, last = null, hover = null;
+const $ = id => document.getElementById(id);
+const ed = $('ed'), ex = ed.getContext('2d');
+ed.width = W * Z; ed.height = H * Z;
+
+const inCollar = (x, y) => x >= 8 && x < 16 && y >= 8 && y < 16;
+const bad = (c, x, y) => (c === 'R' && !inCollar(x, y)) || (c === 'T' && inCollar(x, y));
+const snap = () => JSON.stringify({ frames, band, bandPos });
+const restore = j => { const o = JSON.parse(j); frames = o.frames; band = o.band; bandPos = o.bandPos; syncPos(); };
+const emptyBand = () => Array.from({ length: 8 }, () => Array(8).fill('.'));
+// bandana = 8x8 overlay sprite; left-facing frames use the mirrored x
+const bandXY = n => [n.endsWith('_left') ? 16 - bandPos[0] : bandPos[0], bandPos[1]];
+const ovl = (n, x, y) => { const [bx, by] = bandXY(n); return x >= bx && x < bx + 8 && y >= by && y < by + 8 ? band[n][y - by][x - bx] : null; };
+// frame as drawn: with the bandana overlay on top when withBand
+const comp = (n, withBand) => withBand ? frames[n].map((r, y) => r.map((c, x) => { const o = ovl(n, x, y); return o && o !== '.' ? o : c; })) : frames[n];
+const getC = (x, y) => { const o = bandMode ? ovl(cur, x, y) : null; return o && o !== '.' ? o : frames[cur][y][x]; };
+const editable = (x, y) => !bandMode || ovl(cur, x, y) !== null;
+let lastStatus = ['st_loading', ''];
+function setStatus(k, cls = '', v) { lastStatus = [k, cls, v]; const s = $('status'); s.textContent = t(k, v); s.className = cls; }
+function markDirty() { dirty = true; setStatus('st_unsaved', 'dirty'); }
+function pushUndo() { undoS.push(snap()); if (undoS.length > 300) undoS.shift(); redoS = []; }
+function undo() { if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); markDirty(); drawAll(); }
+function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); markDirty(); drawAll(); }
+
+function load(data, mtime) {
+  frames = {}; for (const n of NAMES) frames[n] = data.frames[n] ? data.frames[n].map(r => r.split('')) : data.frames[n.replace('_left', '')] ? mirrorRows(data.frames[n.replace('_left', '')].map(r => r.split(''))) : frames[n.replace('bark', 'idle')].map(r => r.slice());
+  band = {}; for (const n of NAMES) band[n] = data.band && data.band[n] ? data.band[n].map(r => r.split('')) : emptyBand();
+  bandPos = data.band_pos ? data.band_pos.slice() : [14, 7]; syncPos();
+  baseMtime = mtime; dirty = false; force = false; $('banner').style.display = 'none'; drawAll();
+}
+async function fetchSprite(msg) {
+  const r = await (await fetch('/api/sprite')).json(); load(r.data, r.mtime); setStatus(msg || 'st_loaded', 'ok', { t: new Date().toLocaleTimeString() });
+}
+
+// ---------- drawing
+function drawSprite(ctx, rows, ox, oy, s, flip) {
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = rows[y][x];
+    if (!COL[c]) continue;
+    ctx.fillStyle = COL[c]; ctx.fillRect(ox + (flip ? W - 1 - x : x) * s, oy + y * s, s, s);
+  }
+}
+function drawEditor() {
+  const f = comp(cur, bandMode);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    ex.fillStyle = (x + y) % 2 ? '#2a2c31' : '#24262b'; ex.fillRect(x * Z, y * Z, Z, Z);
+  }
+  if ($('onion').checked) {
+    const o = frames[$('onionSrc').value]; ex.globalAlpha = 0.28; drawSprite(ex, o, 0, 0, Z); ex.globalAlpha = 1;
+  }
+  const viol = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = f[y][x]; if (!COL[c]) continue;
+    ex.fillStyle = COL[c]; ex.fillRect(x * Z, y * Z, Z, Z);
+    const o = bandMode ? ovl(cur, x, y) : null;
+    if (o && o !== '.' ? o === 'T' : bad(frames[cur][y][x], x, y)) viol.push([x, y]);
+  }
+  if (bandMode) { ex.fillStyle = 'rgba(23,24,27,.6)'; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!editable(x, y)) ex.fillRect(x * Z, y * Z, Z, Z); }
+  ex.lineWidth = 1; ex.strokeStyle = 'rgba(128,128,128,.25)'; ex.beginPath();
+  for (let x = 1; x < W; x++) { ex.moveTo(x * Z + .5, 0); ex.lineTo(x * Z + .5, H * Z); }
+  for (let y = 1; y < H; y++) { ex.moveTo(0, y * Z + .5); ex.lineTo(W * Z, y * Z + .5); }
+  ex.stroke();
+  ex.strokeStyle = 'rgba(90,170,255,.7)'; ex.lineWidth = 2; ex.beginPath();
+  for (let x = 8; x < W; x += 8) { ex.moveTo(x * Z, 0); ex.lineTo(x * Z, H * Z); }
+  ex.moveTo(0, 8 * Z); ex.lineTo(W * Z, 8 * Z); ex.stroke();
+  ex.setLineDash([6, 4]); ex.strokeStyle = '#ff4d4d'; ex.strokeRect(8 * Z + 1, 8 * Z + 1, 8 * Z - 2, 8 * Z - 2);
+  if (bandMode) { const [bx, by] = bandXY(cur); ex.strokeStyle = '#ff9f1a'; ex.lineWidth = 3; ex.strokeRect(bx * Z + 2, by * Z + 2, 8 * Z - 4, 8 * Z - 4); ex.lineWidth = 2; }
+  ex.setLineDash([]);
+  ex.strokeStyle = '#ff2222'; ex.lineWidth = 3;
+  for (const [x, y] of viol) { ex.beginPath(); ex.moveTo(x * Z + 5, y * Z + 5); ex.lineTo(x * Z + Z - 5, y * Z + Z - 5); ex.moveTo(x * Z + Z - 5, y * Z + 5); ex.lineTo(x * Z + 5, y * Z + Z - 5); ex.stroke(); }
+  if (hover) { ex.strokeStyle = '#ffc83d'; ex.lineWidth = 2; ex.strokeRect(hover[0] * Z + 1, hover[1] * Z + 1, Z - 2, Z - 2); }
+  $('viol').textContent = viol.length ? t('viol', { n: viol.length }) : '';
+}
+function drawThumbs() {
+  for (const n of NAMES) { const c = document.querySelector(`#frames [data-f="${n}"] canvas`); const x = c.getContext('2d');
+    x.fillStyle = '#3cbcfc'; x.fillRect(0, 0, W, H); drawSprite(x, comp(n, bandMode), 0, 0, 1);
+    document.querySelector(`#frames [data-f="${n}"]`).classList.toggle('on', n === cur); }
+}
+function drawAll() { drawEditor(); drawThumbs(); }
+
+// ---------- UI setup
+for (const n of NAMES) {
+  const b = document.createElement('button'); b.dataset.f = n;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; b.append(c, n);
+  b.onclick = () => { cur = n; drawAll(); }; $('frames').append(b);
+  const o = document.createElement('option'); o.value = n; o.textContent = n; $('onionSrc').append(o);
+}
+KEYS.forEach((k, i) => {
+  const b = document.createElement('button'); b.className = 'sw'; b.dataset.c = k; b.dataset.ci = i;
+  b.style.background = COL[k] || 'repeating-conic-gradient(#555 0 25%,#333 0 50%) 0 0/12px 12px';
+  b.innerHTML = `<span>${i}</span>`; b.onclick = () => setColor(k); $('swatches').append(b);
+});
+function setColor(k) { color = k; document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === k)); }
+function setTool(t) { tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); }
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+setColor('W');
+$('onion').onchange = $('onionSrc').onchange = drawEditor;
+$('onionSrc').value = 'run1';
+
+// ---------- painting
+function cell(e) { const r = ed.getBoundingClientRect(); const x = Math.floor((e.clientX - r.left) / r.width * W), y = Math.floor((e.clientY - r.top) / r.height * H); return x >= 0 && x < W && y >= 0 && y < H ? [x, y] : null; }
+function put(x, y, c) {
+  if (!editable(x, y)) return false;
+  if (bandMode) { const [bx, by] = bandXY(cur), r = band[cur][y - by]; if (r[x - bx] === c) return false; r[x - bx] = c; return true; }
+  if (frames[cur][y][x] === c) return false; frames[cur][y][x] = c; return true;
+}
+function line(a, b, c) { let [x0, y0] = a; const [x1, y1] = b; const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+  for (;;) { put(x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+function fill(x, y, c) { const t = getC(x, y); if ((t === c && !bandMode) || !editable(x, y)) return; const st = [[x, y]], seen = new Set();
+  while (st.length) { const [a, b] = st.pop(); if (a < 0 || b < 0 || a >= W || b >= H || seen.has(a + b * W) || !editable(a, b) || getC(a, b) !== t) continue;
+    seen.add(a + b * W); put(a, b, c); st.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } }
+ed.oncontextmenu = e => e.preventDefault();
+ed.onpointerdown = e => {
+  const p = cell(e); if (!p) return; const c = e.button === 2 ? '.' : color;
+  if (tool === 'pick' && e.button !== 2) { setColor(getC(p[0], p[1])); setTool('pen'); return; }
+  if (!editable(p[0], p[1])) return;
+  pushUndo();
+  if (tool === 'fill') { fill(p[0], p[1], c); markDirty(); drawAll(); return; }
+  painting = c; last = p; ed.setPointerCapture(e.pointerId); put(p[0], p[1], c); markDirty(); drawAll();
+};
+ed.onpointermove = e => {
+  const p = cell(e); hover = p;
+  $('info').textContent = p ? t('info', { x: p[0], y: p[1], tx: p[0] >> 3, ty: p[1] >> 3, c: inCollar(...p) ? t('collar') : '', name: cname(getC(p[0], p[1])) }) : ' ';
+  if (painting !== false && p) { line(last, p, painting); last = p; drawAll(); } else drawEditor();
+};
+ed.onpointerup = ed.onpointercancel = () => { painting = false; };
+ed.onpointerleave = () => { hover = null; if (painting === false) drawEditor(); };
+
+document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => {
+  const [dx, dy] = b.dataset.shift.split(',').map(Number), f = frames[cur]; pushUndo();
+  if (bandMode) { const g = band[cur]; band[cur] = Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => { const sx = x - dx, sy = y - dy; return sx >= 0 && sx < 8 && sy >= 0 && sy < 8 ? g[sy][sx] : '.'; })); markDirty(); drawAll(); return; }
+  frames[cur] = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => { const sx = x - dx, sy = y - dy; return sx >= 0 && sx < W && sy >= 0 && sy < H ? f[sy][sx] : '.'; }));
+  markDirty(); drawAll();
+});
+$('copyF').onclick = () => { clip = JSON.stringify(bandMode ? band[cur] : frames[cur]); setStatus('st_copied', dirty ? 'dirty' : '', { f: cur }); };
+$('mirrorF').onclick = () => { const src = cur.endsWith('_left') ? cur.replace('_left', '') : cur + '_left'; pushUndo(); if (bandMode) band[cur] = mirrorRows(band[src]); else frames[cur] = mirrorRows(frames[src]); markDirty(); drawAll(); };
+$('pasteF').onclick = () => { if (!clip) return; const v = JSON.parse(clip);
+  if ((v.length === 8) !== bandMode) return; // frame <-> bandana tile sizes differ
+  pushUndo(); if (bandMode) band[cur] = v; else frames[cur] = v; markDirty(); drawAll(); };
+function setBandMode(on) {
+  bandMode = on; $('bandMode').classList.toggle('on', on); $('pvBand').checked = on;
+  $('bandReset').style.display = $('bandHelp').style.display = $('bandPosBox').style.display = on ? '' : 'none';
+  if (on && color === 'T') setColor('R'); drawAll();
+}
+$('bandMode').onclick = () => setBandMode(!bandMode);
+function syncPos() { $('bandX').value = bandPos[0]; $('bandY').value = bandPos[1]; }
+$('bandX').onchange = $('bandY').onchange = () => {
+  const x = Math.max(0, Math.min(16, Math.round(+$('bandX').value || 0))), y = Math.max(0, Math.min(8, Math.round(+$('bandY').value || 0)));
+  if (x !== bandPos[0] || y !== bandPos[1]) { pushUndo(); bandPos = [x, y]; markDirty(); }
+  syncPos(); drawAll();
+};
+$('bandReset').onclick = () => { pushUndo(); band[cur] = emptyBand(); markDirty(); drawAll(); setStatus('st_bandReset', 'dirty', { f: cur }); };
+$('undo').onclick = undo; $('redo').onclick = redo;
+
+// ---------- save / sync / build
+function violations() { let n = 0; for (const k of NAMES) { frames[k].forEach((r, y) => r.forEach((c, x) => { if (bad(c, x, y)) n++; })); band[k].forEach(r => r.forEach(c => { if (c === 'T') n++; })); } return n; }
+async function save() {
+  if (violations()) { setStatus('st_cannot', 'err'); return false; }
+  const body = { frames: Object.fromEntries(NAMES.map(n => [n, frames[n].map(r => r.join(''))])), band: Object.fromEntries(NAMES.map(n => [n, band[n].map(r => r.join(''))])), band_pos: bandPos, base_mtime: baseMtime, force };
+  const r = await fetch('/api/sprite', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (r.status === 409) { $('banner').style.display = 'flex'; setStatus('st_conflict', 'err'); return false; }
+  if (!r.ok) { setStatus('st_saveFail', 'err', { e: (j.details || [j.error]).join('; ') }); return false; }
+  baseMtime = j.mtime; dirty = false; force = false; $('banner').style.display = 'none'; setStatus('st_saved', 'ok', { t: new Date().toLocaleTimeString() }); return true;
+}
+$('save').onclick = save;
+$('takeDisk').onclick = () => fetchSprite('st_disk');
+$('keepMine').onclick = () => { force = true; $('banner').style.display = 'none'; setStatus('st_force', 'dirty'); };
+setInterval(async () => {
+  try { const { mtime } = await (await fetch('/api/mtime')).json();
+    if (mtime !== baseMtime && !force) { if (!dirty) fetchSprite('st_reloaded'); else $('banner').style.display = 'flex'; }
+  } catch (e) { setStatus('st_noServer', 'err'); }
+}, 1500);
+$('build').onclick = async () => {
+  if (dirty && !(await save())) return;
+  const b = $('build'); b.disabled = true; b.textContent = t('building'); $('log').style.display = 'block'; $('log').textContent = t('runBuild');
+  try { const j = await (await fetch('/api/build', { method: 'POST' })).json();
+    $('log').textContent = t(j.ok ? 'logOk' : 'logFail') + '\n' + j.log;
+    if (j.ok) { const i = $('chrimg'); i.src = '/preview.png?t=' + Date.now(); i.style.display = 'block'; }
+    setStatus(j.ok ? 'st_built' : 'st_buildFail', j.ok ? 'ok' : 'err');
+  } finally { b.disabled = false; b.textContent = t('build'); }
+};
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && k === 's') { e.preventDefault(); save(); return; }
+  if (e.ctrlKey && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); return; }
+  if (e.ctrlKey && k === 'z') { e.preventDefault(); undo(); return; }
+  if (e.ctrlKey) return;
+  if (k >= '0' && k <= '4') setColor(KEYS[+k]);
+  else if (k === 'b') setTool('pen'); else if (k === 'g') setTool('fill'); else if (k === 'i') setTool('pick');
+  else if (k === '[' || k === ']') { cur = NAMES[(NAMES.indexOf(cur) + (k === ']' ? 1 : NAMES.length - 1)) % NAMES.length]; drawAll(); }
+});
+window.onbeforeunload = e => { if (dirty) { e.preventDefault(); return ''; } };
+
+// ---------- preview (game timing: walk = run1, idle, run2, idle, 10 frames each @60fps; bark = 12 frames bark, then idle)
+const pv = $('pv'), px = pv.getContext('2d'); let tick = 0;
+// the game's bark sound-wave sprite (spr_bark, white), flipped when Barry faces left
+const WAVE = ['..2.............', '...2....2.......', '...22....2......', '....2....22.....', '....22....2.....', '....22....22....', '....22....22....', '....22....22....',
+  '....22....22....', '....22....2.....', '....2....22.....', '...22....2......', '...2....2.......', '..2.............'];
+const BARK_W = 18 + 4 * 18 + 16; // wave spawns 18 px ahead, moves 4 px/frame for 19 frames
+function preview() {
+  tick = Math.floor(performance.now() * 0.06); const s = +$('pvScale').value, mode = $('pvMode').value, left = $('pvLeft').checked, withB = $('pvBand').checked;
+  const bt = tick % 48; // bark loop: B pressed at bt 0, bark frame while bt < 12 (game: bark_cd > 12), wave lives 19 frames
+  const sfx = left ? '_left' : '', list = (mode === 'all' ? ['idle', 'run1', 'run2', 'jump', 'bark'] : [mode === 'walk' ? ['run1', 'idle', 'run2', 'idle'][Math.floor(tick / 10) % 4] : mode === 'bark' ? (bt < 12 ? 'bark' : 'idle') : mode]).map(n => n + sfx);
+  const pad = 8 * s, extra = mode === 'bark' ? (BARK_W - W) * s : 0, w = list.length * (W * s + pad) + pad + extra, h = H * s + pad * 2 + 4 * s + (mode === 'bark' ? 14 : 0);
+  if (pv.width !== w || pv.height !== h) { pv.width = w; pv.height = h; }
+  px.fillStyle = $('pvSky').value; px.fillRect(0, 0, w, h);
+  px.fillStyle = '#00a800'; px.fillRect(0, pad + H * s, w, 2 * s); px.fillStyle = '#ac7c00'; px.fillRect(0, pad + H * s + 2 * s, w, h);
+  const bx = mode === 'bark' && left ? pad + extra : pad;
+  list.forEach((n, i) => { if (frames[n]) drawSprite(px, comp(n, withB), bx + i * (W * s + pad), pad, s); });
+  if (mode === 'bark') {
+    if (bt <= 18) { // wave, as in the game: x = Barry + 18 (right) or Barry - 10 (left), +-4 px per frame
+      const wx = left ? bx - 10 * s - 4 * bt * s : bx + 18 * s + 4 * bt * s; px.fillStyle = '#fcfcfc';
+      WAVE.forEach((r, y) => { for (let x = 0; x < 16; x++) if (r[left ? 15 - x : x] === '2') px.fillRect(wx + x * s, pad + y * s, s, s); });
+    }
+    px.fillStyle = '#fff'; px.font = '12px system-ui'; px.fillText(list[0] + (bt < 12 ? '  ◀ B' : ''), 4, h - 4);
+  }
+  requestAnimationFrame(preview);
+}
+initLang();
+fetchSprite().then(() => requestAnimationFrame(preview));
+</script>
+</body></html>

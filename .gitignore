@@ -1,0 +1,15 @@
+# build intermediates (rebuild with: sh build.sh)
+build/*.o
+build/*.s
+build/map.txt
+build/labels.txt
+# test output
+test/shots/
+test/*.log
+# early browser-game drafts (not part of the NES project)
+preview.png
+sprite_preview.py
+sprites_draft.js
+build/sprite_history/
+# Claude Code runtime lock
+.claude/scheduled_tasks.lock
