@@ -924,14 +924,16 @@ void main(void) {
         while (1) {
             card();
             r = play_level(0);
-            while (r == 2) r = play_level(1);   /* rescued: back to the checkpoint, same lives */
+            /* rescued by the balloons: costs a life; show the card (new count), then back to the checkpoint */
+            while (r == 2 && --lives) { music_stop(); card(); r = play_level(1); }
             music_stop();
-            if (r) {
+            if (r == 1) {
                 ++cur_lv; start_col = 0;
                 if (cur_lv == 3) { ending(); break; }
             } else {
                 powered = 0;
-                if (--lives == 0) { game_over(); break; }
+                if (r == 0) --lives;
+                if (lives == 0) { game_over(); break; }
             }
         }
     }
