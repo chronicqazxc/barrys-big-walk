@@ -16,7 +16,7 @@ A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an orig
 - 3 stages: 1-1 PARK, 1-2 RIVERSIDE, 1-3 TEMPLE STREET. Reach Barry's doghouse at the end.
 - Paw boxes: hit from below for a bone. Some give a **red bandana** (power-up): it absorbs one hit.
 - Bones: 10 points each, 100 bones = extra life.
-- Enemies: robot vacuum (stomp or bark), pigeon (flying; stomp or bark), hedgehog (spiky: **bark only**).
+- Enemies: walking pigeon (stomp or bark), flying pigeon (stomp or bark), hedgehog (spiky: **bark only**).
 - Midpoint checkpoint in each stage. Time bonus at the doghouse.
 - **Balloon rescue (this `game-ballon` version):** falling into a pit or the river no longer costs a life. A basket under a big bunch of pink and gold balloons (seven 16x16 balloons) catches Barry (sprite palettes 1 and 3 switch red->pink and orange->gold only while the rescue is on screen), confetti bursts, and he floats off the top of the screen. The stage reloads at the stage start (or at the midpoint checkpoint once passed), with enemies, boxes and the timer reset. The balloons then lower him back and the empty basket floats away (1 s of blinking safety). Enemies, spikes and the timer still cost a life; at 0 lives it is GAME OVER and the game restarts from the title.
 - Title and ending screens show a 4-colour NES portrait made from a real photo of Barry (`lora/barry/work/facecrops/f_16.png`).

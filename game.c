@@ -471,6 +471,25 @@ void walker(unsigned char n, unsigned char h) {
         o_y[n] += o_vy[n];
     }
 }
+/* walking pigeon: walks, and every couple of seconds flaps up for a short flight.
+   o_base = 0xFF while flying (O_VAC does not use o_base otherwise). */
+void pigeon(unsigned char n) {
+    unsigned char bottom;
+    if (o_base[n] == 0xFF) {
+        o_x[n] += o_vx[n];
+        if (SOLID(tile_at(o_vx[n] > 0 ? o_x[n] + 15 : o_x[n], o_y[n] + 8))) o_vx[n] = -o_vx[n];
+        if ((++o_tm[n] & 7) == 0 && o_vy[n] < 3) ++o_vy[n];
+        if (o_vy[n] < 0 && SOLID(tile_at(o_x[n] + 8, o_y[n]))) o_vy[n] = 0;
+        o_y[n] += o_vy[n];
+        bottom = o_y[n] + 16;
+        if (o_vy[n] > 0 && SOLID(tile_at(o_x[n] + 8, bottom))) {
+            o_y[n] = (bottom & 0xF0) - 16; o_vy[n] = 0; o_base[n] = 0; o_tm[n] = 0;
+        }
+        return;
+    }
+    walker(n, 16);
+    if (o_vy[n] == 0 && ++o_tm[n] >= 90 + (n << 3)) { o_base[n] = 0xFF; o_vy[n] = -2; o_tm[n] = 0; }
+}
 void kill_obj(unsigned char n) { o_s[n] = 2; o_vy[n] = -4; o_tm[n] = 0; }
 void objects_update(void) {
     unsigned char n, m;
@@ -485,7 +504,7 @@ void objects_update(void) {
             continue;
         }
         switch (o_t[n]) {
-        case O_VAC: walker(n, 16); break;
+        case O_VAC: pigeon(n); break;
         case O_HEDGE: walker(n, 16); break;
         case O_TREAT: if (o_tm[n] < 16) { ++o_tm[n]; --o_y[n]; o_vx[n] = 1; } else walker(n, 8); break;
         case O_CROW:
@@ -519,8 +538,9 @@ void objects_draw(void) {
         fl = (o_s[n] == 2) ? 0x80 : 0;
         switch (o_t[n]) {
         case O_VAC:
-            if (o_s[n] == 1) draw_meta(sx, o_y[n], spr_vacsq, 2, 2);
-            else draw_meta(sx, o_y[n], (frame_cnt & 8) ? spr_vac1 : spr_vac2, 2, 2 | fl);
+            if (o_s[n] == 1) draw_meta(sx, o_y[n], spr_vacsq, 2, 2 | (o_vx[n] > 0 ? 0x40 : 0));
+            else if (o_base[n] == 0xFF) draw_meta(sx, o_y[n], (frame_cnt & 4) ? spr_crow1 : spr_crow2, 2, 2 | fl | (o_vx[n] > 0 ? 0x40 : 0));
+            else draw_meta(sx, o_y[n], (frame_cnt & 8) ? spr_vac1 : spr_vac2, 2, 2 | fl | (o_vx[n] > 0 ? 0x40 : 0));
             break;
         case O_HEDGE:
             draw_meta(sx, o_y[n], (frame_cnt & 16) ? spr_hedge1 : spr_hedge2, 2, 3 | fl | (o_vx[n] > 0 ? 0x40 : 0));
@@ -648,7 +668,7 @@ void collide_objects(void) {
         if (o_t[n] <= O_HEDGE) {
             if (pr >= o_x[n] + 2 && pl <= o_x[n] + 13 && pb >= o_y[n] + 5 && pt <= o_y[n] + 15) {
                 if (o_t[n] != O_HEDGE && vy > 0 && pb < o_y[n] + 12) {
-                    if (o_t[n] == O_VAC) { o_s[n] = 1; o_tm[n] = 0; } else kill_obj(n);
+                    if (o_t[n] == O_VAC && o_base[n] != 0xFF) { o_s[n] = 1; o_tm[n] = 0; } else kill_obj(n);
                     vy = (pad & PAD_A) ? -72 : -48;
                     add_score(3, 1); sfx(SFX_STOMP);
                 } else hurt();
