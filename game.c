@@ -565,7 +565,7 @@ void objects_draw(void) {
         case O_CROW:
             draw_meta(sx, o_y[n], (frame_cnt & 8) ? spr_crow1 : spr_crow2, 2, 2 | fl);
             break;
-        case O_BONEPOP: draw_meta(sx, o_y[n], spr_bone_it, 1, 3); break;   /* carrot, SP3 orange */
+        case O_BONEPOP: draw_meta(sx, o_y[n] - 8, spr_bone_it, 2, 3); break;   /* carrot 16x16, SP3 orange */
         case O_TREAT: draw_meta(sx, o_y[n], spr_treat_it, 1, 1); break;
         case O_BARK: draw_meta(sx, o_y[n], spr_bark_spr, 2, 1 | (o_vx[n] < 0 ? 0x40 : 0)); break;
         }
