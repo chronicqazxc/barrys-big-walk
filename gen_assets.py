@@ -1096,6 +1096,9 @@ SFX_P = {
                         ('D6', 12), ('G6', 13), ('F6', 10), ('D6', 7), ('B5', 4)]),
  # falling into a pit: a long sliding 'aaah' downwards
  'fall':  pulse_frames([(86 - i * 0.8, 11 - i // 4) for i in range(26)]),
+ # cheat code accepted: fast sparkly arpeggio run up, then a held high chord tone
+ 'cheat': pulse_frames([(n, 12) for n in ('G5','B5','D6','G6','A5','C#6','E6','A6','B5','D#6','F#6','B6') for _ in range(3)]
+                       + [('B6', 13 - i // 3) for i in range(24)]),
 }
 SFX_N = {
  'stomp': [10, 0x0C, 8, 0x0D, 5, 0x0E, 0xFF],
@@ -1103,7 +1106,7 @@ SFX_N = {
  'bump':  [8, 0x0D, 4, 0x0E, 0xFF],
  'pop':   [12, 0x02, 6, 0x03, 0xFF],
 }
-SFX_ORDER = ['jump','bone','stomp','bump','bark','power','hurt','oneup','tick','pause','pop','yelp','fall']
+SFX_ORDER = ['jump','bone','stomp','bump','bark','power','hurt','oneup','tick','pause','pop','yelp','fall','cheat']
 
 # ---------------------------------------------------------------- emit chr.bin
 def table_bytes(t):

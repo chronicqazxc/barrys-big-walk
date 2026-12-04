@@ -19,6 +19,7 @@ A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an orig
   - Barry with the bandana gets a **microphone**: it rises out of the box, hops, then slides along like the bandana. Collected, his bandana turns **purple** (like his real purple bandana) and B now fires the **bark wave**. Plain or red-bandana Barry can only run, not bark.
   - A hit drops one level (mic -> red bandana -> plain, with 100 frames of blinking safety); a hit while plain calls the balloons.
   - Code: `powered` 0/1/2, `O_MIC`, `band_col()`/`band_pal()` in `game.c`; art `MIC_IT` in `gen_assets.py`. The purple is SP1 colour 3 (`MIC_BAND_COL`), which the collar shares, so the collar turns purple too.
+- **Cheat code:** on the title screen press UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT B A. A sparkly sound (`SFX_CHEAT`) plays and "CHEAT ON" appears. Barry then starts every game with the mic (level 2). A hit still drops one level, and every balloon rescue (a hit while plain, a pit, the timer) gives the mic back. The cheat stays on until reset or power-off. Code: `cheat`, `cheat_seq` in `game.c`.
 - Carrots: 10 points each, 100 carrots = extra life. (In the code they are still called `bone`/`BONE`.)
 - Enemies: walking pigeon (stomp or bark), flying pigeon (stomp or bark), hedgehog (spiky: **bark only**, so get the mic first or jump over it).
 - Midpoint checkpoint in each stage. Time bonus at the doghouse.

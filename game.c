@@ -55,6 +55,11 @@ int rq_x, rq_y;
 /* powered: 0 = plain Barry (run only), 1 = red bandana (absorbs a hit), 2 = mic: purple bandana (B barks) */
 #define MIC_BAND_COL 0x13   /* purple; it is SP1 colour 3, shared with the collar, so both turn purple */
 unsigned char next_col, cur_lv, lives, bones, powered, start_col;
+/* cheat: entered on the title screen (UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT B A); Barry starts with the mic (powered 2)
+   and every balloon rescue (hit while plain, pit, timer) gives the mic back. Stays on until power-off/reset. */
+#define CHEAT_LEN 10
+unsigned char cheat, cheat_i;
+const unsigned char cheat_seq[CHEAT_LEN] = { PAD_UP, PAD_UP, PAD_DOWN, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_LEFT, PAD_RIGHT, PAD_B, PAD_A };
 unsigned char score[6];
 unsigned int timer;
 unsigned char time_tick, hud_dirty;
@@ -925,12 +930,23 @@ void title(void) {
     center_str(22, "B  RUN / MIC: BARK");
     center_str(25, "STARRING BARRY");
     center_str(26, "THE JACK RUSSELL TERRIER");
+    if (cheat) center_str(19, "CHEAT ON");
     scroll_lo = 0; scroll_hi = 0;
     ppu_on();
     music_play(mus_main_p, mus_main_t);
+    cheat_i = 0;
     while (1) {
         frame();
         if (pad_new & PAD_START) break;
+        if (pad_new && !cheat) {                 /* cheat code: a wrong button restarts the sequence */
+            if (pad_new == cheat_seq[cheat_i]) ++cheat_i;
+            else if (pad_new == PAD_UP) { if (cheat_i != 2) cheat_i = 1; }   /* UP UP UP still counts as UP UP */
+            else cheat_i = 0;
+            if (cheat_i == CHEAT_LEN) {
+                cheat = 1; sfx(SFX_CHEAT);
+                vb_begin(0x2000 + (19 << 5) + 12, 8); for (k = 0; k < 8; ++k) vb_byte("CHEAT ON"[k]);
+            }
+        }
         if (++blink == 32) { blink = 0; vb_begin(0x2000 + (18 << 5) + 11, 10); for (k = 0; k < 10; ++k) vb_byte(' '); }
         else if (blink == 16) { vb_begin(0x2000 + (18 << 5) + 11, 10); for (k = 0; k < 10; ++k) vb_byte("PUSH START"[k]); }
     }
@@ -973,13 +989,13 @@ void main(void) {
     PPUCTRL = 0x88;
     while (1) {
         title();
-        lives = 3; cur_lv = 0; bones = 0; powered = 0; start_col = 0;
+        lives = 3; cur_lv = 0; bones = 0; powered = cheat ? 2 : 0; start_col = 0;
         for (k = 0; k < 6; ++k) score[k] = 0;
         while (1) {
             card();
             r = play_level(0);
             /* rescued by the balloons: costs a life; show the card (new count), then back to the checkpoint */
-            while (r == 2 && --lives) { music_stop(); card(); r = play_level(1); }
+            while (r == 2 && --lives) { music_stop(); if (cheat) powered = 2; card(); r = play_level(1); }
             music_stop();
             if (r == 1) {
                 ++cur_lv; start_col = 0;

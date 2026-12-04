@@ -130,5 +130,7 @@ const unsigned char sfxn_pop[5] = {12,2,6,3,255};
 const unsigned char sfxp_yelp[37] = {13,106,0,15,79,0,15,63,0,12,70,0,9,84,0,0,84,0,0,84,0,12,94,0,13,70,0,10,79,0,7,94,0,4,112,0,255};
 #define SFX_FALL 12
 const unsigned char sfxp_fall[79] = {11,94,0,11,99,0,11,103,0,11,108,0,10,114,0,10,119,0,10,125,0,10,131,0,9,137,0,9,143,0,9,150,0,9,157,0,8,165,0,8,173,0,8,181,0,8,189,0,7,198,0,7,208,0,7,218,0,7,228,0,6,239,0,6,250,0,6,6,1,6,19,1,5,32,1,5,45,1,255};
-const unsigned char* const sfx_ptab[] = {sfxp_jump,sfxp_bone,sfxp_stomp,sfxp_bump,sfxp_bark,sfxp_power,sfxp_hurt,sfxp_oneup,sfxp_tick,sfxp_pause,sfxp_pop,sfxp_yelp,sfxp_fall};
-const unsigned char* const sfx_ntab[] = {0,0,sfxn_stomp,sfxn_bump,sfxn_bark,0,0,0,0,0,sfxn_pop,0,0};
+#define SFX_CHEAT 13
+const unsigned char sfxp_cheat[181] = {12,142,0,12,142,0,12,142,0,12,112,0,12,112,0,12,112,0,12,94,0,12,94,0,12,94,0,12,70,0,12,70,0,12,70,0,12,126,0,12,126,0,12,126,0,12,100,0,12,100,0,12,100,0,12,84,0,12,84,0,12,84,0,12,63,0,12,63,0,12,63,0,12,112,0,12,112,0,12,112,0,12,89,0,12,89,0,12,89,0,12,75,0,12,75,0,12,75,0,12,56,0,12,56,0,12,56,0,13,56,0,13,56,0,13,56,0,12,56,0,12,56,0,12,56,0,11,56,0,11,56,0,11,56,0,10,56,0,10,56,0,10,56,0,9,56,0,9,56,0,9,56,0,8,56,0,8,56,0,8,56,0,7,56,0,7,56,0,7,56,0,6,56,0,6,56,0,6,56,0,255};
+const unsigned char* const sfx_ptab[] = {sfxp_jump,sfxp_bone,sfxp_stomp,sfxp_bump,sfxp_bark,sfxp_power,sfxp_hurt,sfxp_oneup,sfxp_tick,sfxp_pause,sfxp_pop,sfxp_yelp,sfxp_fall,sfxp_cheat};
+const unsigned char* const sfx_ntab[] = {0,0,sfxn_stomp,sfxn_bump,sfxn_bark,0,0,0,0,0,sfxn_pop,0,0,0};
