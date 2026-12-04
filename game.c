@@ -548,7 +548,7 @@ void objects_draw(void) {
         case O_CROW:
             draw_meta(sx, o_y[n], (frame_cnt & 8) ? spr_crow1 : spr_crow2, 2, 2 | fl);
             break;
-        case O_BONEPOP: draw_meta(sx, o_y[n], spr_bone_it, 1, 1); break;
+        case O_BONEPOP: draw_meta(sx, o_y[n], spr_bone_it, 1, 3); break;   /* carrot, SP3 orange */
         case O_TREAT: draw_meta(sx, o_y[n], spr_treat_it, 1, 1); break;
         case O_BARK: draw_meta(sx, o_y[n], spr_bark_spr, 2, 1 | (o_vx[n] < 0 ? 0x40 : 0)); break;
         }
@@ -699,11 +699,11 @@ void draw_player(void) {
 /* ------------------------------------------------------------------ screens */
 void draw_hud_static(void) {
     unsigned char c;
-    put_str(0x2023, "BARRY"); put_str(0x202B, "BONES"); put_str(0x2032, "WORLD"); put_str(0x203A, "TIME");
+    put_str(0x2023, "BARRY"); put_str(0x202B, "CARROT"); put_str(0x2032, "WORLD"); put_str(0x203A, "TIME");
     vram_adr(0x204B); PPUDATA = HUDBONE_TILE; PPUDATA = 'x';
     vram_adr(0x2053); PPUDATA = '1'; PPUDATA = '-'; PPUDATA = '1' + cur_lv;
     vram_adr(0x2060 + 30); PPUDATA = HUDDOT_TILE;
-    vram_adr(0x23C0); for (c = 0; c < 8; ++c) PPUDATA = 0x55;
+    vram_adr(0x23C0); for (c = 0; c < 8; ++c) PPUDATA = (c == 2) ? 0x15 : 0x55;   /* carrot icon (col 11, row 2) uses pal 0 */
 }
 void load_level(void) {
     unsigned char c, cam_col;

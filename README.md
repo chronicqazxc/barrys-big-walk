@@ -14,8 +14,8 @@ A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an orig
 
 ## Game
 - 3 stages: 1-1 PARK, 1-2 RIVERSIDE, 1-3 TEMPLE STREET. Reach Barry's doghouse at the end.
-- Paw boxes: hit from below for a bone. Some give a **red bandana** (power-up): it absorbs one hit.
-- Bones: 10 points each, 100 bones = extra life.
+- Paw boxes: hit from below for a carrot (Barry likes carrots). Some give a **red bandana** (power-up): it absorbs one hit.
+- Carrots: 10 points each, 100 carrots = extra life. (In the code they are still called `bone`/`BONE`.)
 - Enemies: walking pigeon (stomp or bark), flying pigeon (stomp or bark), hedgehog (spiky: **bark only**).
 - Midpoint checkpoint in each stage. Time bonus at the doghouse.
 - **Barry never dies.** This game is made in memory of Barry, so nothing kills him: every failure (falling into a pit or the river, an enemy, hedgehog spikes, the timer running out) calls the balloon rescue instead. The challenge stays: each rescue costs a life, and with no lives left it is GAME OVER ("BARRY WILL WAIT FOR YOU", Barry shown safe) and the game starts again from the title, stage 1-1.
