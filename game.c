@@ -52,6 +52,8 @@ signed char vx, vy;
 int rq_x, rq_y;
 #pragma bss-name (pop)
 
+/* powered: 0 = plain Barry (run only), 1 = red bandana (absorbs a hit), 2 = mic: purple bandana (B barks) */
+#define MIC_BAND_COL 0x13   /* purple; it is SP1 colour 3, shared with the collar, so both turn purple */
 unsigned char next_col, cur_lv, lives, bones, powered, start_col;
 unsigned char score[6];
 unsigned int timer;
@@ -92,6 +94,7 @@ unsigned char loop_cnt;  /* debug: game loop iterations (lag check in tests) */
 #define O_BONEPOP 4
 #define O_TREAT 5
 #define O_BARK 6
+#define O_MIC 7    /* microphone power-up: 2nd box after the bandana, gives the bark wave */
 unsigned char o_t[MAXO], o_s[MAXO], o_tm[MAXO], o_y[MAXO], o_base[MAXO];
 unsigned int o_x[MAXO];
 signed char o_vx[MAXO], o_vy[MAXO];
@@ -223,7 +226,8 @@ void draw_barry_at(int sx, unsigned char sy, unsigned char f, unsigned char face
     /* left-facing frames have their own tiles (Barry's two sides differ), so no hardware flip */
     if (face) tl = f == 0 ? barry_idle_left : f == 1 ? barry_run1_left : f == 2 ? barry_run2_left : f == 3 ? barry_jump_left : f == 4 ? barry_bark_left : barry_hurt_left;
     else tl = f == 0 ? barry_idle : f == 1 ? barry_run1 : f == 2 ? barry_run2 : f == 3 ? barry_jump : f == 4 ? barry_bark : barry_hurt;
-    /* bandana power-up: an 8x8 overlay sprite queued first so it sits in front of Barry's tiles */
+    /* bandana power-up: an 8x8 overlay sprite queued first so it sits in front of Barry's tiles
+       (with the mic it is the same sprite; SP1 colour 3 is switched to purple, see band_col) */
     if (band) {
         dx = face ? BAND_XL : BAND_X;
         if (sx + dx >= 0 && sx + dx <= 255) spr(sx + dx, sy + BAND_Y, face ? barry_band_l[f] : barry_band[f], 1);
@@ -322,8 +326,11 @@ void draw_rig(int rx, int ry, unsigned char with_barry) {
 }
 /* while the rescue is on screen, sprite palettes 1 and 3 turn red -> pink and orange -> gold (balloons like the
    reference image); restored from the level palette afterwards. $3F17 = SP1 colour 3, $3F1F = SP3 colour 3. */
+/* SP1 colour 3: red bandana and collar, purple with the mic */
+unsigned char band_col(void) { return powered == 2 ? MIC_BAND_COL : lv_pal_tab[cur_lv][23]; }
+void band_pal(void) { vb_begin(0x3F17, 1); vb_byte(band_col()); }
 void rescue_pal(unsigned char on) {
-    vb_begin(0x3F17, 1); vb_byte(on ? 0x25 : lv_pal_tab[cur_lv][23]);
+    vb_begin(0x3F17, 1); vb_byte(on ? 0x25 : band_col());
     vb_begin(0x3F1F, 1); vb_byte(on ? 0x28 : lv_pal_tab[cur_lv][31]);
 }
 void confetti_burst(unsigned char x, unsigned char y, unsigned char life) {
@@ -475,7 +482,7 @@ void spawn_due(void) {
 void walker(unsigned char n, unsigned char h) {
     unsigned int ex, front;
     unsigned char bottom;
-    if (o_t[n] == O_TREAT || (frame_cnt & 1)) o_x[n] += o_vx[n];
+    if (o_t[n] >= O_TREAT || (frame_cnt & 1)) o_x[n] += o_vx[n];   /* power-up items move every frame */
     ex = o_x[n];
     front = o_vx[n] > 0 ? ex + 15 : ex;
     if (SOLID(tile_at(front, o_y[n] + (h >> 1)))) o_vx[n] = -o_vx[n];
@@ -524,6 +531,11 @@ void objects_update(void) {
         case O_VAC: pigeon(n); break;
         case O_HEDGE: walker(n, 16); break;
         case O_TREAT: if (o_tm[n] < 16) { ++o_tm[n]; --o_y[n]; o_vx[n] = 1; } else walker(n, 8); break;
+        case O_MIC:                            /* rises out of the box, hops, then slides like the bandana */
+            if (o_tm[n] < 16) { ++o_tm[n]; --o_y[n]; o_vx[n] = 1; if (o_tm[n] == 16) o_vy[n] = -5; }
+            else if (o_vy[n] < 0) { o_y[n] += o_vy[n]; o_x[n] += o_vx[n]; if (++o_tm[n] & 1) ++o_vy[n]; }
+            else walker(n, 8);
+            break;
         case O_CROW:
             --o_x[n];
             o_y[n] = o_base[n] - 8 + crow_wave[(o_tm[n] >> 1) & 31];
@@ -567,6 +579,7 @@ void objects_draw(void) {
             break;
         case O_BONEPOP: draw_meta(sx, o_y[n] - 8, spr_bone_it, 2, 3); break;   /* carrot 16x16, SP3 orange */
         case O_TREAT: draw_meta(sx, o_y[n], spr_treat_it, 1, 1); break;
+        case O_MIC: draw_meta(sx, o_y[n], spr_mic_it, 1, 2); break;
         case O_BARK: draw_meta(sx, o_y[n], spr_bark_spr, 2, 1 | (o_vx[n] < 0 ? 0x40 : 0)); break;
         }
     }
@@ -591,7 +604,7 @@ void hurt(unsigned char knock_left) {
     /* knockback hop away from the enemy, facing it; no control until he lands */
     vx = knock_left ? -20 : 20; facing = knock_left ? 0 : 1;
     vy = -44; on_ground = 0; ouch = 22; sfx(SFX_YELP);
-    if (powered) { powered = 0; inv = 100; }
+    if (powered) { --powered; inv = 100; band_pal(); }   /* mic -> bandana -> plain */
     else dazed = 1;                                   /* the balloons come once he has landed */
 }
 void check_bone(unsigned int x, unsigned int yy) {
@@ -605,7 +618,7 @@ void bump(unsigned char col, unsigned char row, unsigned char tt) {
         got_bone();
     } else if (tt == MT_BOXT) {
         set_tile(col, row, MT_USED);
-        spawn_obj(O_TREAT, (unsigned int)col << 4, ((row + 2) << 4));
+        spawn_obj(powered ? O_MIC : O_TREAT, (unsigned int)col << 4, ((row + 2) << 4));   /* like Mario: 2nd power-up */
         sfx(SFX_POWER);
     } else sfx(SFX_BUMP);
     /* knock out enemies standing on the bumped block */
@@ -632,7 +645,7 @@ void player_update(void) {
     if (vy < 0 && (pad & PAD_A)) vy += 3; else vy += 6;
     if (vy > 64) vy = 64;
     if (bark_cd) --bark_cd;
-    if ((pad_new & PAD_B) && !bark_cd) {
+    if ((pad_new & PAD_B) && !bark_cd && powered == 2) {   /* bark wave only with the mic */
         k = spawn_obj(O_BARK, facing ? (px >> 4) - 10 : (px >> 4) + 18, (py >> 4));
         if (k != 0xFF) { o_vx[k] = facing ? -4 : 4; bark_cd = 24; sfx(SFX_BARK); }
     }
@@ -697,9 +710,10 @@ void collide_objects(void) {
                     add_score(3, 1); sfx(SFX_STOMP);
                 } else hurt(o_x[n] + 8 > ux + 12);
             }
-        } else if (o_t[n] == O_TREAT) {
+        } else if (o_t[n] == O_TREAT || o_t[n] == O_MIC) {
             if (pr >= o_x[n] && pl <= o_x[n] + 15 && pb >= o_y[n] && pt <= o_y[n] + 7) {
-                o_t[n] = 0; powered = 1; add_score(2, 1); sfx(SFX_ONEUP);
+                if (o_t[n] == O_MIC) { powered = 2; band_pal(); } else if (!powered) powered = 1;
+                o_t[n] = 0; add_score(2, 1); sfx(SFX_ONEUP);
             }
         }
     }
@@ -749,6 +763,7 @@ void load_level(void) {
     obj_next = 0;
     while (lv_obj[obj_next * 3] != 255 && lv_obj[obj_next * 3] < cam_col + 12) ++obj_next;
     load_pal(lv_pal_tab[cur_lv]);
+    vram_adr(0x3F17); PPUDATA = band_col();
     clear_nt();
     draw_hud_static();
     for (c = 0; c < 17; ++c) { build_col(cam_col + c); write_col_direct(); }
@@ -864,7 +879,9 @@ void center_str(unsigned char row, const char* s) {
 void card(void) {
     ppu_off();
     nmi_ctrl = 0x88;
-    load_pal(card_pal); clear_nt(); hide_sprites();
+    load_pal(card_pal);
+    if (powered == 2) { vram_adr(0x3F17); PPUDATA = MIC_BAND_COL; }
+    clear_nt(); hide_sprites();
     vram_adr(0x2000 + (9 << 5) + 12);
     put_str(0x2000 + (9 << 5) + 12, "WORLD 1-");
     PPUDATA = '1' + cur_lv;
@@ -905,7 +922,7 @@ void title(void) {
     portrait_screen(6);
     center_str(18, "PUSH START");
     center_str(21, "A  JUMP");
-    center_str(22, "B  BARK / RUN");
+    center_str(22, "B  RUN / MIC: BARK");
     center_str(25, "STARRING BARRY");
     center_str(26, "THE JACK RUSSELL TERRIER");
     scroll_lo = 0; scroll_hi = 0;

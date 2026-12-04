@@ -9,14 +9,18 @@ A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an orig
 |---|---|
 | D-pad left/right | walk |
 | A | jump (hold for a higher jump) |
-| B | bark (stuns enemies in front); hold B to run |
+| B | hold to run; with the **mic** power-up, press to bark (bark wave knocks out enemies in front) |
 | Start | start / pause |
 
 ## Game
 - 3 stages: 1-1 PARK, 1-2 RIVERSIDE, 1-3 TEMPLE STREET. Reach Barry's doghouse at the end.
-- Paw boxes: hit from below for a carrot (Barry likes carrots). Some give a **red bandana** (power-up): it absorbs one hit.
+- Paw boxes: hit from below for a carrot (Barry likes carrots). Power-up boxes (2 per stage) work like Mario's mushroom / fire flower:
+  - plain Barry gets the **red bandana**: it absorbs one hit;
+  - Barry with the bandana gets a **microphone**: it rises out of the box, hops, then slides along like the bandana. Collected, his bandana turns **purple** (like his real purple bandana) and B now fires the **bark wave**. Plain or red-bandana Barry can only run, not bark.
+  - A hit drops one level (mic -> red bandana -> plain, with 100 frames of blinking safety); a hit while plain calls the balloons.
+  - Code: `powered` 0/1/2, `O_MIC`, `band_col()`/`band_pal()` in `game.c`; art `MIC_IT` in `gen_assets.py`. The purple is SP1 colour 3 (`MIC_BAND_COL`), which the collar shares, so the collar turns purple too.
 - Carrots: 10 points each, 100 carrots = extra life. (In the code they are still called `bone`/`BONE`.)
-- Enemies: walking pigeon (stomp or bark), flying pigeon (stomp or bark), hedgehog (spiky: **bark only**).
+- Enemies: walking pigeon (stomp or bark), flying pigeon (stomp or bark), hedgehog (spiky: **bark only**, so get the mic first or jump over it).
 - Midpoint checkpoint in each stage. Time bonus at the doghouse.
 - **Barry never dies.** This game is made in memory of Barry, so nothing kills him: every failure (falling into a pit or the river, an enemy, hedgehog spikes, the timer running out) calls the balloon rescue instead. The challenge stays: each rescue costs a life, and with no lives left it is GAME OVER ("BARRY WILL WAIT FOR YOU", Barry shown safe) and the game starts again from the title, stage 1-1.
 - **Balloon rescue (this `game-ballon` version):** from a pit, the rig rises from below with him; anywhere else (enemy, timer) the empty rig swoops down to where he stands, catches him and lifts him off (`rescue()` in `game.c`, rig_phase 3 = swoop). Details: a basket under a big bunch of pink and gold balloons (seven 16x16 balloons) catches Barry (sprite palettes 1 and 3 switch red->pink and orange->gold only while the rescue is on screen), confetti bursts, and he floats off the top of the screen. The WORLD card shows the new life count, then the stage reloads at the stage start (or at the midpoint checkpoint once passed), with enemies, boxes and the timer reset. The balloons then lower him back and the empty basket floats away (1 s of blinking safety). The red bandana still absorbs one enemy hit before the balloons are needed. There is no death animation any more.

@@ -683,6 +683,16 @@ TREAT_IT = spr16("""
 ....13333331....
 .....133331.....
 ......1111......""", 16, 8)
+# microphone power-up (2nd box after the bandana: gives the bark wave; Barry's bandana turns purple). SP2: 1 black, 2 dark grey, 3 light grey.
+MIC_IT = spr16("""
+..1111..........
+.133331.........
+13232331111111..
+133232312222221.
+132323312222221.
+.13333111111111.
+..1111..........
+................""", 16, 8)
 BARK = spr16("""
 ..2.............
 ...2....2.......
@@ -1124,7 +1134,8 @@ arr('barry_band', [barry_band[k] for k in FRAME_KEYS])
 arr('barry_band_l', [barry_band[k + '_left'] for k in FRAME_KEYS])
 H.append('#define BAND_X %d' % BAND_X); H.append('#define BAND_XL %d' % (16 - BAND_X)); H.append('#define BAND_Y %d' % BAND_Y)
 for nm, t in (('vac1', VAC1), ('vac2', VAC2), ('vacsq', VACSQ), ('crow1', CROW1), ('crow2', CROW2),
-              ('hedge1', HEDGE1), ('hedge2', HEDGE2), ('bone_it', BONE_IT), ('treat_it', TREAT_IT), ('bark_spr', BARK)):
+              ('hedge1', HEDGE1), ('hedge2', HEDGE2), ('bone_it', BONE_IT), ('treat_it', TREAT_IT), ('mic_it', MIC_IT),
+              ('bark_spr', BARK)):
     arr('spr_' + nm, t)
 for i, L in enumerate(LEVELS):
     flat = []
