@@ -18,7 +18,8 @@ A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an orig
 - Bones: 10 points each, 100 bones = extra life.
 - Enemies: walking pigeon (stomp or bark), flying pigeon (stomp or bark), hedgehog (spiky: **bark only**).
 - Midpoint checkpoint in each stage. Time bonus at the doghouse.
-- **Balloon rescue (this `game-ballon` version):** falling into a pit or the river still costs a life, but Barry is not lost: a basket under a big bunch of pink and gold balloons (seven 16x16 balloons) catches Barry (sprite palettes 1 and 3 switch red->pink and orange->gold only while the rescue is on screen), confetti bursts, and he floats off the top of the screen. The WORLD card shows the new life count, then the stage reloads at the stage start (or at the midpoint checkpoint once passed), with enemies, boxes and the timer reset. The balloons then lower him back and the empty basket floats away (1 s of blinking safety). Enemies, spikes and the timer also cost a life; at 0 lives (also when the last life is lost in a pit, after the balloons carry him off) it is GAME OVER and the game restarts from the title.
+- **Barry never dies.** This game is made in memory of Barry, so nothing kills him: every failure (falling into a pit or the river, an enemy, hedgehog spikes, the timer running out) calls the balloon rescue instead. The challenge stays: each rescue costs a life, and with no lives left it is GAME OVER ("BARRY WILL WAIT FOR YOU", Barry shown safe) and the game starts again from the title, stage 1-1.
+- **Balloon rescue (this `game-ballon` version):** from a pit, the rig rises from below with him; anywhere else (enemy, timer) the empty rig swoops down to where he stands, catches him and lifts him off (`rescue()` in `game.c`, rig_phase 3 = swoop). Details: a basket under a big bunch of pink and gold balloons (seven 16x16 balloons) catches Barry (sprite palettes 1 and 3 switch red->pink and orange->gold only while the rescue is on screen), confetti bursts, and he floats off the top of the screen. The WORLD card shows the new life count, then the stage reloads at the stage start (or at the midpoint checkpoint once passed), with enemies, boxes and the timer reset. The balloons then lower him back and the empty basket floats away (1 s of blinking safety). The red bandana still absorbs one enemy hit before the balloons are needed. There is no death animation any more.
 - Title and ending screens show a 4-colour NES portrait made from a real photo of Barry (`lora/barry/work/facecrops/f_16.png`).
 
 ## Files
@@ -32,6 +33,11 @@ A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an orig
 ```sh
 sh build.sh
 ```
+
+## Play on iPad / other devices on the home Wi-Fi
+`node web/serve.js` serves the game on port 8080 to the local network (it prints the URL, e.g. `http://192.168.11.17:8080/`).
+- `web/index.html` runs EmulatorJS from its CDN (same setup as `C:\Users\chronicqazxc\Developer\simulate-all`) and auto-loads `/game.nes`, which is read fresh from `build/barrys_big_walk.nes` on every request (`Cache-Control: no-store`). Workflow: `sh build.sh`, then refresh the page on the iPad.
+- `/offline.html` is an older single-file jsnes version (`web/barrys_big_walk.html`, made by `node web/make_web.js`; needs regenerating after each build).
 
 ## Editing Barry's sprite
 Barry's 4 frames (idle, run1, run2, jump; 24x16) are in `barry_sprite.json`. Edit them in the browser:

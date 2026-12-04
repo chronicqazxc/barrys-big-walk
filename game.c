@@ -556,15 +556,21 @@ void objects_draw(void) {
 }
 
 /* ------------------------------------------------------------------ player */
-void die(void) {
+/* Barry never dies: every hit, a fall or the timer running out calls the balloons (costs a life).
+   From a pit the rig rises from below with him (rig_phase 0); anywhere else the empty rig swoops down to
+   where he stands (rig_phase 3) and then carries him up. */
+void rescue(void) {
     if (pstate) return;
-    pstate = 1; ptimer = 0; vy = 0; powered = 0;
-    music_play(mus_death_p, mus_death_t);
+    pstate = 3; ptimer = 0; vx = 0; vy = 0; rig_burst = 0;
+    rig_x = (int)(px >> 4) - (int)cam_x;
+    music_play(mus_rescue_p, mus_rescue_t); rescue_pal(1);
+    if (py >= (228 << 4)) { rig_y = 228; rig_phase = 0; sfx(SFX_POP); }
+    else { rig_y = -24; rig_phase = 3; sfx(SFX_HURT); }
 }
 void hurt(void) {
     if (inv || pstate) return;
     if (powered) { powered = 0; inv = 100; sfx(SFX_HURT); }
-    else die();
+    else rescue();
 }
 void check_bone(unsigned int x, unsigned int yy) {
     if (tile_at(x, yy) == MT_BONE) { set_tile(x >> 4, (yy >> 4) - 2, MT_SKY); got_bone(); }
@@ -648,12 +654,7 @@ void player_update(void) {
     /* bones in the air */
     check_bone(ux + 8, y + 6); check_bone(ux + 16, y + 6); check_bone(ux + 12, y + 13);
     if (on_ground && vx) { if (++anim > 40) anim = 0; } else anim = 0;
-    if (y >= 228) {   /* fell into a pit: the balloons catch him (no life lost) */
-        pstate = 3; ptimer = 0; vx = 0; vy = 0; rig_phase = 0; rig_burst = 0;
-        rig_x = (int)ux - (int)cam_x; rig_y = 228;
-        music_play(mus_rescue_p, mus_rescue_t); sfx(SFX_POP); rescue_pal(1);
-        return;
-    }
+    if (y >= 228) { rescue(); return; }   /* fell into a pit: the balloons catch him */
     if ((ux >> 4) >= lv_check && start_col < lv_check) start_col = lv_check;
     if (ux + 12 >= ((unsigned int)lv_goal << 4) + 12 && on_ground) {
         pstate = 2; ptimer = 0; vx = 0; music_play(mus_clear_p, mus_clear_t);
@@ -688,7 +689,7 @@ void draw_player(void) {
     if (py < 0 || (py >> 4) >= 240) return;
     if (inv && (frame_cnt & 2)) return;
     sx = (int)(px >> 4) - (int)cam_x;
-    if (pstate == 1 || !on_ground) f = 3;
+    if (!on_ground) f = 3;
     else if (vx) f = anim < 10 ? 1 : anim < 20 ? 0 : anim < 30 ? 2 : 0;
     else f = 0;
     if (pstate == 0 && bark_cd > 12) f = 4;          /* bark frame for the first 12 frames after B */
@@ -753,7 +754,7 @@ void pause_loop(void) {
     do { frame(); } while (!(pad_new & PAD_START));
     mus_paused = 0;
 }
-/* returns 0 = lost a life, 1 = stage cleared, 2 = rescued from a fall (restart at the checkpoint).
+/* returns 1 = stage cleared, 2 = rescued by the balloons (costs a life; restart at the checkpoint).
    arrive = 1: the balloons lower Barry to his start position first. */
 unsigned char play_level(unsigned char arrive) {
     load_level();
@@ -772,13 +773,16 @@ unsigned char play_level(unsigned char arrive) {
                 if (++time_tick >= 24) {
                     time_tick = 0;
                     if (timer) { --timer; hud_dirty |= 4; }
-                    if (!timer) die();
+                    if (!timer) rescue();
                 }
             }
         } else if (pstate == 3) {                      /* carried up and away */
-            if (rig_phase == 0) {
+            if (rig_phase == 3) {                      /* empty rig swoops down to him */
+                rig_y += 4;
+                if (rig_y >= (py >> 4)) { rig_y = py >> 4; rig_phase = 0; }
+            } else if (rig_phase == 0) {
                 rig_y -= 2;
-                if (!rig_burst && rig_y <= 196) { rig_burst = 1; confetti_burst(rig_x + 8, 200, 100); sfx(SFX_POP); }
+                if (!rig_burst && rig_y <= 196) { rig_burst = 1; confetti_burst(rig_x + 8, rig_y + 4, 100); sfx(SFX_POP); }
                 if (rig_y <= 100) { rig_phase = 1; ptimer = 0; }
             } else if (rig_phase == 1) {
                 if (++ptimer > 40) rig_phase = 2;
@@ -794,11 +798,6 @@ unsigned char play_level(unsigned char arrive) {
                 rig_y -= 4;
                 if (rig_y < -4) { pstate = 0; inv = 60; on_ground = 1; rescue_pal(0); }
             }
-        } else if (pstate == 1) {
-            ++ptimer;
-            if (ptimer == 30) vy = -64;
-            if (ptimer > 30) { py += vy; if (vy < 64) vy += 4; }
-            if (ptimer > 200) return 0;
         } else {
             ++ptimer;
             if (ptimer > 60) {
@@ -813,7 +812,9 @@ unsigned char play_level(unsigned char arrive) {
         oam_i = 4;
         draw_player();
         if (pstate == 4 && rig_phase) draw_barry_at(rig_x, 192, 0, facing, powered);
-        if (pstate >= 3) draw_rig(rig_x + (crow_wave[(frame_cnt >> 1) & 31] >> 2) - 2, rig_y, !(pstate == 4 && rig_phase));
+        if (pstate == 3 && rig_phase == 3) draw_barry_at(rig_x, py >> 4, 0, facing, powered);   /* waits for the balloons */
+        if (pstate >= 3) draw_rig(rig_x + (crow_wave[(frame_cnt >> 1) & 31] >> 2) - 2, rig_y,
+                                  !((pstate == 4 && rig_phase) || (pstate == 3 && rig_phase == 3)));
         objects_draw();
         confetti_tick();
         finish_oam();
@@ -891,7 +892,10 @@ void game_over(void) {
     ppu_off();
     nmi_ctrl = 0x88;
     load_pal(card_pal); clear_nt(); hide_sprites();
-    center_str(13, "GAME OVER");
+    center_str(11, "GAME OVER");
+    center_str(19, "BARRY WILL WAIT FOR YOU");
+    oam_i = 4; draw_barry_at(116, 124, 0, 0, 0); finish_oam();   /* safe and sound */
+    scroll_lo = 0; scroll_hi = 0;
     ppu_on();
     music_play(mus_death_p, mus_death_t);
     wait_frames(200);
@@ -930,10 +934,9 @@ void main(void) {
             if (r == 1) {
                 ++cur_lv; start_col = 0;
                 if (cur_lv == 3) { ending(); break; }
-            } else {
+            } else {                         /* out of lives: back to the title, start over */
                 powered = 0;
-                if (r == 0) --lives;
-                if (lives == 0) { game_over(); break; }
+                game_over(); break;
             }
         }
     }

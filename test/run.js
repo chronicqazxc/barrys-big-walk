@@ -41,7 +41,7 @@ for (let f = 0; f < script.frames; f++) {
   }
   if (script.inflives) nes.cpu.mem[labels.lives] = 5;
   if (script.god) nes.cpu.mem[labels.inv] = 50;
-  for (const [pf, name, val] of (script.pokes || [])) if (pf === f) nes.cpu.mem[labels[name]] = val;
+  for (const [pf, name, val, off] of (script.pokes || [])) if (pf === f) nes.cpu.mem[labels[name] + (off || 0)] = val;
   nes.frame();
   if (script.shots.includes(f)) save('f' + String(f).padStart(5, '0'));
   if (script.log && f % script.log === 0) {
