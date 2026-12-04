@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barry's Big Walk">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Barry's Big Walk</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #game { width: 100%; height: 100%; }
+  #error { color: #f88; font: 18px system-ui, sans-serif; padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<script>
+  // Same setup as simulate-all's player.html (EmulatorJS from its CDN), but the ROM is
+  // fixed: game.nes is served straight from build/barrys_big_walk.nes by serve.js.
+  var EJS_CDN = 'https://cdn.emulatorjs.org/stable/data/';
+  window.EJS_player = '#game';
+  window.EJS_core = 'nes';
+  window.EJS_gameName = 'barrys_big_walk';
+  window.EJS_gameUrl = 'game.nes?v=' + Date.now(); // never use a cached ROM
+  window.EJS_pathtodata = EJS_CDN;
+  window.EJS_startOnLoaded = true;
+  window.EJS_color = '#e60012';
+  var s = document.createElement('script');
+  s.src = EJS_CDN + 'loader.js';
+  s.onerror = function () {
+    document.getElementById('game').innerHTML =
+      '<p id="error">Could not load the emulator (EmulatorJS) from the internet. Check the Wi-Fi connection and reload.</p>';
+  };
+  document.body.appendChild(s);
+</script>
+</body>
+</html>

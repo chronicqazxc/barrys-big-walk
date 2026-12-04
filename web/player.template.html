@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barry's Big Walk">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>Barry's Big Walk</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; background: #000; color: #ddd;
+    font-family: system-ui, -apple-system, sans-serif;
+    overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; touch-action: none;
+  }
+  body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  #screen {
+    flex: 1 1 auto; min-height: 0; position: relative;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  canvas {
+    display: block; width: 100%; height: 100%; object-fit: contain;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  #err {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; font-size: 18px; line-height: 1.4; color: #f88;
+  }
+  #pad {
+    flex: 0 0 auto; display: none; justify-content: space-between; align-items: center;
+    padding: 8px calc(14px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+    gap: 10px;
+  }
+  body.touch #pad { display: flex; }
+  .grp { display: flex; gap: 12px; align-items: center; }
+  .btn {
+    width: 92px; height: 92px; border-radius: 50%; box-sizing: border-box;
+    background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.38);
+    color: #fff; font: 700 30px system-ui, sans-serif; display: flex; align-items: center; justify-content: center;
+    touch-action: none; cursor: pointer;
+  }
+  .btn.on { background: rgba(255,255,255,0.42); }
+  .btn.ab { width: 104px; height: 104px; font-size: 34px; }
+  .mid { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .pill {
+    width: 110px; height: 40px; border-radius: 20px; box-sizing: border-box; font-size: 15px; font-weight: 600;
+    background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.3); color: #fff;
+    display: flex; align-items: center; justify-content: center; touch-action: none;
+  }
+  .pill.on { background: rgba(255,255,255,0.4); }
+  #sound {
+    position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
+    z-index: 2; padding: 6px 10px; font-size: 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(0,0,0,0.5); color: #fff; display: none;
+  }
+  body.touch #sound { display: block; }
+  @media (orientation: portrait) and (max-width: 700px) {
+    .btn { width: 76px; height: 76px; font-size: 26px; }
+    .btn.ab { width: 88px; height: 88px; font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+<div id="screen">
+  <canvas id="scr" width="256" height="240"></canvas>
+  <div id="err"></div>
+  <button id="sound" type="button">Sound: on</button>
+</div>
+<div id="pad">
+  <div class="grp">
+    <div class="btn" data-btn="L" aria-label="Left">&#9664;</div>
+    <div class="btn" data-btn="R" aria-label="Right">&#9654;</div>
+  </div>
+  <div class="mid">
+    <div class="pill" data-btn="S" aria-label="Start">START</div>
+    <div class="pill" data-btn="SEL" aria-label="Select">SELECT</div>
+  </div>
+  <div class="grp">
+    <div class="btn ab" data-btn="B" aria-label="Bark / run">B</div>
+    <div class="btn ab" data-btn="A" aria-label="Jump">A</div>
+  </div>
+</div>
+
+<script>/*JSNES*/</script>
+<script>
+(function () {
+  'use strict';
+  var ROM_B64 = "__ROM_B64__";
+  var W = 256, H = 240;
+
+  var canvas = document.getElementById('scr');
+  var g = canvas.getContext('2d');
+  var img = g.createImageData(W, H);
+  var px = new Uint32Array(img.data.buffer);
+  var errBox = document.getElementById('err');
+
+  function showError(msg) {
+    errBox.textContent = msg;
+    errBox.style.display = 'flex';
+  }
+
+  var isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  if (isTouch) document.body.classList.add('touch');
+
+  if (typeof jsnes === 'undefined') {
+    showError('The NES emulator failed to load. Try reloading the page.');
+    return;
+  }
+
+  // ---- Audio (created now, started on the first tap; iOS needs a gesture) ----
+  var actx = null, node = null, muted = false;
+  var sr = 48000;
+  var RB = 1 << 16, RMASK = RB - 1;
+  var ring = new Float32Array(RB);
+  var wp = 0, rp = 0;
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    actx = new AC();
+    sr = actx.sampleRate;
+  } catch (e) { actx = null; }
+
+  function setupAudio() {
+    if (!actx || node) return;
+    node = actx.createScriptProcessor(1024, 0, 1);
+    node.onaudioprocess = function (e) {
+      var out = e.outputBuffer.getChannelData(0);
+      for (var i = 0; i < out.length; i++) {
+        if (!muted && rp < wp) { out[i] = ring[(rp++) & RMASK]; }
+        else { out[i] = 0; if (rp < wp) rp++; }
+      }
+    };
+    node.connect(actx.destination);
+  }
+
+  function unlockAudio() {
+    if (!actx) return;
+    setupAudio();
+    if (actx.state !== 'running') actx.resume().catch(function () {});
+  }
+
+  function onAudioSample(l, r) {
+    ring[(wp++) & RMASK] = (l + r) * 0.5;
+    if (wp - rp > sr * 0.3) rp = wp - ((sr * 0.1) | 0); // keep latency bounded
+  }
+
+  // ---- Emulator ----
+  var nes;
+  try {
+    nes = new jsnes.NES({
+      sampleRate: sr,
+      onFrame: draw,
+      onAudioSample: onAudioSample
+    });
+    nes.loadROM(atob(ROM_B64));
+  } catch (e) {
+    showError('Could not start the game: ' + (e && e.message ? e.message : e));
+    return;
+  }
+
+  function draw(buf) {
+    var n = W * H;
+    // jsnes gives 0xRRGGBB; ImageData (little-endian) wants 0xAABBGGRR.
+    for (var i = 0; i < n; i++) {
+      var c = buf[i];
+      px[i] = 0xFF000000 | ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+    }
+    g.putImageData(img, 0, 0);
+  }
+
+  // ---- Input: keyboard and on-screen buttons share one state ----
+  var BTN = {
+    A: jsnes.Controller.BUTTON_A, B: jsnes.Controller.BUTTON_B,
+    S: jsnes.Controller.BUTTON_START, SEL: jsnes.Controller.BUTTON_SELECT,
+    U: jsnes.Controller.BUTTON_UP, D: jsnes.Controller.BUTTON_DOWN,
+    L: jsnes.Controller.BUTTON_LEFT, R: jsnes.Controller.BUTTON_RIGHT
+  };
+  var KEYS = {
+    ArrowLeft: 'L', ArrowRight: 'R', ArrowUp: 'U', ArrowDown: 'D',
+    KeyX: 'A', Space: 'A', KeyZ: 'B', Enter: 'S', Backspace: 'SEL', ShiftRight: 'SEL'
+  };
+  var kbHeld = {};
+  var touchCount = {};
+  var pointerKey = {};
+  var pressed = {};
+
+  function sync() {
+    for (var k in BTN) {
+      var want = !!kbHeld[k] || (touchCount[k] || 0) > 0;
+      if (want !== !!pressed[k]) {
+        pressed[k] = want;
+        if (want) nes.buttonDown(1, BTN[k]); else nes.buttonUp(1, BTN[k]);
+      }
+    }
+  }
+
+  window.addEventListener('keydown', function (e) {
+    var k = KEYS[e.code];
+    if (!k) return;
+    e.preventDefault();
+    unlockAudio();
+    if (!e.repeat) { kbHeld[k] = true; sync(); }
+  });
+  window.addEventListener('keyup', function (e) {
+    var k = KEYS[e.code];
+    if (!k) return;
+    e.preventDefault();
+    kbHeld[k] = false; sync();
+  });
+  window.addEventListener('blur', function () { kbHeld = {}; sync(); });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-btn]'), function (el) {
+    var k = el.getAttribute('data-btn');
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      unlockAudio();
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      pointerKey[e.pointerId] = k;
+      touchCount[k] = (touchCount[k] || 0) + 1;
+      el.classList.add('on');
+      sync();
+    });
+    var release = function (e) {
+      var kk = pointerKey[e.pointerId];
+      if (!kk) return;
+      delete pointerKey[e.pointerId];
+      touchCount[kk] = Math.max(0, (touchCount[kk] || 1) - 1);
+      if (touchCount[kk] === 0) {
+        var els = document.querySelectorAll('[data-btn="' + kk + '"]');
+        Array.prototype.forEach.call(els, function (x) { x.classList.remove('on'); });
+      }
+      sync();
+    };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    el.addEventListener('lostpointercapture', release);
+  });
+
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  var soundBtn = document.getElementById('sound');
+  soundBtn.addEventListener('click', function () {
+    muted = !muted;
+    soundBtn.textContent = 'Sound: ' + (muted ? 'off' : 'on');
+    unlockAudio();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!actx) return;
+    if (document.hidden) actx.suspend().catch(function () {});
+    else if (node) actx.resume().catch(function () {});
+  });
+
+  // ---- Main loop: fixed 60 Hz NES timing (independent of 60/120 Hz screens) ----
+  var last = 0, acc = 0, STEP = 1000 / 60;
+  function loop(t) {
+    try {
+      if (!last) last = t;
+      acc += Math.min(t - last, 100);
+      last = t;
+      while (acc >= STEP) { nes.frame(); acc -= STEP; }
+    } catch (e) {
+      showError('Game error: ' + (e && e.message ? e.message : e));
+      return;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
