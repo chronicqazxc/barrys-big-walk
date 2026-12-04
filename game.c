@@ -64,6 +64,10 @@ unsigned char obj_next;
 unsigned char mod_n, mod_c[MAXMOD], mod_r[MAXMOD], mod_v[MAXMOD];
 unsigned int px;
 unsigned char on_ground, facing, anim, inv, bark_cd, pstate, ptimer;
+/* hit reaction: ouch = frames left of the knockback hop (no control, hurt frame, dizzy stars);
+   dazed = the hit costs a life, so the balloons come once he lands (he waits with the stars);
+   falling = he dropped below the ground line into a pit (hurt frame + 'aaah'). */
+unsigned char ouch, dazed, falling;
 unsigned char build_half;
 /* balloon rescue: pstate 3 = caught after a fall and carried up, 4 = lowered back at the restart point.
    rig = balloons + strings + basket, drawn at screen position (rig_x, rig_y) = Barry's top-left. */
@@ -217,8 +221,8 @@ void draw_barry_at(int sx, unsigned char sy, unsigned char f, unsigned char face
     const unsigned char* tl;
     unsigned char col, row, tile, attr, dx;
     /* left-facing frames have their own tiles (Barry's two sides differ), so no hardware flip */
-    if (face) tl = f == 0 ? barry_idle_left : f == 1 ? barry_run1_left : f == 2 ? barry_run2_left : f == 3 ? barry_jump_left : barry_bark_left;
-    else tl = f == 0 ? barry_idle : f == 1 ? barry_run1 : f == 2 ? barry_run2 : f == 3 ? barry_jump : barry_bark;
+    if (face) tl = f == 0 ? barry_idle_left : f == 1 ? barry_run1_left : f == 2 ? barry_run2_left : f == 3 ? barry_jump_left : f == 4 ? barry_bark_left : barry_hurt_left;
+    else tl = f == 0 ? barry_idle : f == 1 ? barry_run1 : f == 2 ? barry_run2 : f == 3 ? barry_jump : f == 4 ? barry_bark : barry_hurt;
     /* bandana power-up: an 8x8 overlay sprite queued first so it sits in front of Barry's tiles */
     if (band) {
         dx = face ? BAND_XL : BAND_X;
@@ -231,6 +235,19 @@ void draw_barry_at(int sx, unsigned char sy, unsigned char f, unsigned char face
             dx = col << 3;
             if (sx + dx >= 0 && sx + dx <= 255) spr(sx + dx, sy + (row << 3), tile, attr);
         }
+    }
+}
+
+/* two dizzy stars circling over Barry's head (sx, sy = his top-left on screen) */
+void draw_stars(int sx, unsigned char sy) {
+    unsigned char n, ph;
+    int xx;
+    if (sy < 36) return;
+    for (n = 0; n < 2; ++n) {
+        ph = ((frame_cnt >> 1) + (n << 4)) & 31;
+        xx = sx + (facing ? 4 : 12) + (int)crow_wave[ph] - 12;
+        if (xx < 0 || xx > 248) continue;
+        spr(xx, sy - 9 + (crow_wave[(ph + 8) & 31] >> 2), STAR_TILE, 3);
     }
 }
 
@@ -563,14 +580,19 @@ void rescue(void) {
     if (pstate) return;
     pstate = 3; ptimer = 0; vx = 0; vy = 0; rig_burst = 0;
     rig_x = (int)(px >> 4) - (int)cam_x;
+    ouch = 0;
     music_play(mus_rescue_p, mus_rescue_t); rescue_pal(1);
-    if (py >= (228 << 4)) { rig_y = 228; rig_phase = 0; sfx(SFX_POP); }
-    else { rig_y = -24; rig_phase = 3; sfx(SFX_HURT); }
+    if (py >= (228 << 4)) { rig_y = 228; rig_phase = 0; dazed = 0; }      /* the 'aaah' keeps playing */
+    else { rig_y = -24; rig_phase = 3; if (!dazed) sfx(SFX_HURT); }
 }
-void hurt(void) {
-    if (inv || pstate) return;
-    if (powered) { powered = 0; inv = 100; sfx(SFX_HURT); }
-    else rescue();
+/* knock_left: 1 = the enemy is on his right, so he is knocked to the left */
+void hurt(unsigned char knock_left) {
+    if (inv || pstate || ouch) return;
+    /* knockback hop away from the enemy, facing it; no control until he lands */
+    vx = knock_left ? -20 : 20; facing = knock_left ? 0 : 1;
+    vy = -44; on_ground = 0; ouch = 22; sfx(SFX_YELP);
+    if (powered) { powered = 0; inv = 100; }
+    else dazed = 1;                                   /* the balloons come once he has landed */
 }
 void check_bone(unsigned int x, unsigned int yy) {
     if (tile_at(x, yy) == MT_BONE) { set_tile(x >> 4, (yy >> 4) - 2, MT_SKY); got_bone(); }
@@ -654,7 +676,8 @@ void player_update(void) {
     /* bones in the air */
     check_bone(ux + 8, y + 6); check_bone(ux + 16, y + 6); check_bone(ux + 12, y + 13);
     if (on_ground && vx) { if (++anim > 40) anim = 0; } else anim = 0;
-    if (y >= 228) { rescue(); return; }   /* fell into a pit: the balloons catch him */
+    if (y >= 196 && !on_ground && vy > 0 && !falling) { falling = 1; ouch = 0; sfx(SFX_FALL); }   /* below the ground line: in a pit */
+    if (y >= 236) { rescue(); return; }   /* fell into a pit (seen falling a little longer): the balloons catch him */
     if ((ux >> 4) >= lv_check && start_col < lv_check) start_col = lv_check;
     if (ux + 12 >= ((unsigned int)lv_goal << 4) + 12 && on_ground) {
         pstate = 2; ptimer = 0; vx = 0; music_play(mus_clear_p, mus_clear_t);
@@ -672,7 +695,7 @@ void collide_objects(void) {
                     if (o_t[n] == O_VAC && o_base[n] != 0xFF) { o_s[n] = 1; o_tm[n] = 0; } else kill_obj(n);
                     vy = (pad & PAD_A) ? -72 : -48;
                     add_score(3, 1); sfx(SFX_STOMP);
-                } else hurt();
+                } else hurt(o_x[n] + 8 > ux + 12);
             }
         } else if (o_t[n] == O_TREAT) {
             if (pr >= o_x[n] && pl <= o_x[n] + 15 && pb >= o_y[n] && pt <= o_y[n] + 7) {
@@ -693,6 +716,8 @@ void draw_player(void) {
     else if (vx) f = anim < 10 ? 1 : anim < 20 ? 0 : anim < 30 ? 2 : 0;
     else f = 0;
     if (pstate == 0 && bark_cd > 12) f = 4;          /* bark frame for the first 12 frames after B */
+    if (ouch || falling) f = 5;                       /* hurt: ear up, eyes squeezed, yelping */
+    if (ouch || dazed) draw_stars(sx, py >> 4);
     draw_barry_at(sx, py >> 4, f, facing, powered);
 }
 
@@ -719,7 +744,7 @@ void load_level(void) {
     cam_col = start_col;
     cam_x = (unsigned int)cam_col << 4;
     px = (cam_x + 40) << 4; py = 192 << 4; vx = 0; vy = 0;
-    facing = 0; inv = 0; bark_cd = 0; pstate = 0; ptimer = 0; on_ground = 1; anim = 0;
+    facing = 0; inv = 0; bark_cd = 0; pstate = 0; ptimer = 0; on_ground = 1; anim = 0; ouch = 0; dazed = 0; falling = 0;
     timer = 300; time_tick = 0; hud_dirty = 7;
     obj_next = 0;
     while (lv_obj[obj_next * 3] != 255 && lv_obj[obj_next * 3] < cam_col + 12) ++obj_next;
@@ -764,12 +789,17 @@ unsigned char play_level(unsigned char arrive) {
     while (1) {
         if ((pad_new & PAD_START) && pstate == 0) pause_loop();
         if (pstate == 0) {
+            if (ouch || dazed) { pad = 0; pad_new = 0; }   /* knocked back: no control */
             player_update();
+            if (pstate == 0 && (ouch || dazed)) {
+                if (ouch > 1) --ouch;
+                else if (on_ground) { ouch = 0; if (dazed) rescue(); }
+            }
             if (pstate == 0) {
                 camera_update();
                 spawn_due();
                 objects_update();
-                collide_objects();
+                if (!ouch && !dazed) collide_objects();
                 if (++time_tick >= 24) {
                     time_tick = 0;
                     if (timer) { --timer; hud_dirty |= 4; }
@@ -778,14 +808,14 @@ unsigned char play_level(unsigned char arrive) {
             }
         } else if (pstate == 3) {                      /* carried up and away */
             if (rig_phase == 3) {                      /* empty rig swoops down to him */
-                rig_y += 4;
+                rig_y += 5;
                 if (rig_y >= (py >> 4)) { rig_y = py >> 4; rig_phase = 0; }
             } else if (rig_phase == 0) {
                 rig_y -= 2;
                 if (!rig_burst && rig_y <= 196) { rig_burst = 1; confetti_burst(rig_x + 8, rig_y + 4, 100); sfx(SFX_POP); }
                 if (rig_y <= 100) { rig_phase = 1; ptimer = 0; }
             } else if (rig_phase == 1) {
-                if (++ptimer > 40) rig_phase = 2;
+                if (++ptimer > 30) rig_phase = 2;
             } else {
                 rig_y -= 2;
                 if (rig_y < -4) return 2;
@@ -812,7 +842,10 @@ unsigned char play_level(unsigned char arrive) {
         oam_i = 4;
         draw_player();
         if (pstate == 4 && rig_phase) draw_barry_at(rig_x, 192, 0, facing, powered);
-        if (pstate == 3 && rig_phase == 3) draw_barry_at(rig_x, py >> 4, 0, facing, powered);   /* waits for the balloons */
+        if (pstate == 3 && rig_phase == 3) {         /* waits for the balloons: dazed after a hit */
+            if (dazed) draw_stars(rig_x, py >> 4);
+            draw_barry_at(rig_x, py >> 4, dazed ? 5 : 0, facing, powered);
+        }
         if (pstate >= 3) draw_rig(rig_x + (crow_wave[(frame_cnt >> 1) & 31] >> 2) - 2, rig_y,
                                   !((pstate == 4 && rig_phase) || (pstate == 3 && rig_phase == 3)));
         objects_draw();

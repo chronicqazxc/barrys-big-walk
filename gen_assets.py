@@ -90,6 +90,11 @@ for ch in F:
 for code in FONT_CODES:            # unused font codes stay blank
     for t in (bg, sp):
         if t.slots[code] is None: t.put(code, [[0]*8]*8)
+# the sprite table doubles as the title/ending BG table (text only uses glyphs), so blank font codes that no
+# text uses are free for sprites.  "'" is kept blank because a string in game.c prints it.
+for code in FONT_CODES:
+    if chr(code) not in F and chr(code) != "'":
+        sp.slots[code] = None; sp.free.append(code)
 
 # ---------------------------------------------------------------- helpers
 CM = {'.':0, ' ':0, '0':0, '1':1, '2':2, '3':3, 'K':1, 'W':2, 'T':3, 'R':3, 'G':2, 'L':3}
@@ -499,7 +504,7 @@ def frame(rows):
 # Frames live in barry_sprite.json (edit with: python sprite_editor.py -> http://127.0.0.1:8767/)
 import json
 _SPR = json.load(open(os.path.join(HERE, 'barry_sprite.json'), encoding='utf-8'))['frames']
-FRAME_KEYS = ('idle', 'run1', 'run2', 'jump', 'bark')  # index = frame number f in game.c
+FRAME_KEYS = ('idle', 'run1', 'run2', 'jump', 'bark', 'hurt')  # index = frame number f in game.c
 BARRY = {k: frame(_SPR[k]) for k in FRAME_KEYS}
 # bandana power-up: an 8x8 overlay sprite (palette SP1: black/white/red) drawn on top of Barry at band_pos
 _SPRJ = json.load(open(os.path.join(HERE, 'barry_sprite.json'), encoding='utf-8'))
@@ -750,6 +755,16 @@ CONF = spr16("""
 ................
 ................
 ................""", 16, 8)
+# dizzy star circling over Barry's head after a hit (SP3: 2 orange, 3 light orange / gold during the rescue)
+STAR = spr16("""
+...3....
+...3....
+.33233..
+..323...
+.3...3..
+........
+........
+........""", 8, 8)
 SPR0 = [[0]*8 for _ in range(8)]; SPR0[0][0] = 1; SPR0[0][1] = 1
 SPR0_TILE = sp.add(SPR0)
 
@@ -1058,6 +1073,11 @@ SFX_P = {
  'tick':  pulse_frames([('A6', 6), ('A6', 3)]),
  'pause': pulse_frames([('E6', 8)] * 4 + [('C6', 8)] * 4 + [('E6', 8)] * 4),
  'pop':   pulse_frames([(84 - i * 3, 12 - i) for i in range(6)]),
+ # hit: small-dog 'ki-yi!' yelp, two short high cries
+ 'yelp':  pulse_frames([('C6', 13), ('F6', 15), ('A6', 15), ('G6', 12), ('E6', 9), ('E6', 0), ('E6', 0),
+                        ('D6', 12), ('G6', 13), ('F6', 10), ('D6', 7), ('B5', 4)]),
+ # falling into a pit: a long sliding 'aaah' downwards
+ 'fall':  pulse_frames([(86 - i * 0.8, 11 - i // 4) for i in range(26)]),
 }
 SFX_N = {
  'stomp': [10, 0x0C, 8, 0x0D, 5, 0x0E, 0xFF],
@@ -1065,7 +1085,7 @@ SFX_N = {
  'bump':  [8, 0x0D, 4, 0x0E, 0xFF],
  'pop':   [12, 0x02, 6, 0x03, 0xFF],
 }
-SFX_ORDER = ['jump','bone','stomp','bump','bark','power','hurt','oneup','tick','pause','pop']
+SFX_ORDER = ['jump','bone','stomp','bump','bark','power','hurt','oneup','tick','pause','pop','yelp','fall']
 
 # ---------------------------------------------------------------- emit chr.bin
 def table_bytes(t):
@@ -1089,6 +1109,7 @@ H.append('#define HUDBONE_TILE %d' % HUDBONE_TILE)
 H.append('#define SPR0_TILE %d' % SPR0_TILE)
 arr('spr_bal_r', BAL_RED); arr('spr_bal_g', BAL_GOLD)
 arr('rig_str', RIG_STR); arr('spr_basket', BASKET); arr('spr_conf', CONF)
+H.append('#define STAR_TILE %d' % STAR[0])
 for k in FRAME_KEYS + tuple(x + '_left' for x in FRAME_KEYS):
     arr('barry_%s' % k, barry_tiles[k])
 arr('barry_band', [barry_band[k] for k in FRAME_KEYS])

@@ -12,7 +12,7 @@ SPRITE = os.path.join(HERE, "barry_sprite.json")
 PAGE = os.path.join(HERE, "sprite_editor.html")
 HIST = os.path.join(HERE, "build", "sprite_history")
 BASH = r"C:\Program Files\Git\bin\bash.exe"
-FRAMES = ("idle", "run1", "run2", "jump", "bark", "idle_left", "run1_left", "run2_left", "jump_left", "bark_left")
+FRAMES = ("idle", "run1", "run2", "jump", "bark", "hurt", "idle_left", "run1_left", "run2_left", "jump_left", "bark_left", "hurt_left")
 PORT = 8767
 
 

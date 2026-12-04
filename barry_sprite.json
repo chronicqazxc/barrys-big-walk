@@ -91,6 +91,24 @@
    "....KWWK.....KWWK.......",
    "....KKKK.....KKKK......."
   ],
+  "hurt": [
+   "........................",
+   "............KKKKKKK.....",
+   "............KTTTTTKKKKK.",
+   "...K.........KTTTKKKWWKK",
+   "..KWK.........KTKWKKWWKK",
+   "..KWK.........KKWWWWWWK.",
+   "...KWK........WWWWWKKK..",
+   "...KWKKKWWWKKKWWWWWWKK..",
+   "...KWWKKWWWKKKWWWWWKK...",
+   "...KWWWWWWWWKKWWWWWK....",
+   "...KWWWWWWWWWWWWWWWK....",
+   "...KWWWWWWWWWWWWWWWK....",
+   "....KWWWKKKKKKKWWWK.....",
+   "....KWWK.....KWWK.......",
+   "....KWWK.....KWWK.......",
+   "....KKKK.....KKKK......."
+  ],
   "idle_left": [
    ".....KKKKKKK............",
    ".....KTTTTTK............",
@@ -180,6 +198,24 @@
    ".......KWWK.....KWWK....",
    ".......KWWK.....KWWK....",
    ".......KKKK.....KKKK...."
+  ],
+  "hurt_left": [
+   "........................",
+   ".....KKKKKKK............",
+   ".KKKKKTTTTTK............",
+   "KKWWKKKTTTK.........K...",
+   "KKWWKKWKTK.........KWK..",
+   ".KKKWWWWKK.........KWK..",
+   ".KWWWWWWWW........KWK...",
+   "..KKWWWWWWWWKKKWKKKWK...",
+   "...KKWWWWWWWWWWWKKKWK...",
+   "....KWWWWWWWWWWWWKKWK...",
+   "....KWWWWWWWWWWWWWWWK...",
+   "....KWWWWWWWWWWWWWWWK...",
+   ".....KWWWKKKKKKKWWWK....",
+   ".......KWWK.....KWWK....",
+   ".......KWWK.....KWWK....",
+   ".......KKKK.....KKKK...."
   ]
  },
  "band": {
@@ -233,6 +269,16 @@
    "........",
    "........"
   ],
+  "hurt": [
+   "WWWWWW..",
+   "RRRRR...",
+   "WRRR....",
+   "WWRR....",
+   "W.......",
+   "........",
+   "........",
+   "........"
+  ],
   "idle_left": [
    "........",
    "...RRRRR",
@@ -274,6 +320,16 @@
    "........"
   ],
   "bark_left": [
+   "........",
+   "...RRRRR",
+   "....RRRW",
+   "....RRWW",
+   ".......W",
+   "........",
+   "........",
+   "........"
+  ],
+  "hurt_left": [
    "........",
    "...RRRRR",
    "....RRRW",

@@ -48,6 +48,6 @@ for (let f = 0; f < script.frames; f++) {
     const loop = rd('loop_cnt'), fc = rd('frame_cnt');
     const dl = (loop - lastLoop + 256) % 256, df = (fc - lastFc + 256) % 256;
     lastLoop = loop; lastFc = fc;
-    console.log(`f${f} lv=${rd('cur_lv')} lives=${rd('lives')} pstate=${rd('pstate')} px=${rd16('px') >> 4} py=${(rd16('py') << 16 >> 16) >> 4} cam=${rd16('cam_x')} time=${rd16('timer')} bones=${rd('bones')} loops/frames=${dl}/${df}`);
+    console.log(`f${f} lv=${rd('cur_lv')} lives=${rd('lives')} pstate=${rd('pstate')} px=${rd16('px') >> 4} py=${(rd16('py') << 16 >> 16) >> 4} cam=${rd16('cam_x')} time=${rd16('timer')} bones=${rd('bones')} ouch=${rd('ouch')} dazed=${rd('dazed')} fall=${rd('falling')} loops/frames=${dl}/${df}`);
   }
 }

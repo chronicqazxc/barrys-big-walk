@@ -94,7 +94,7 @@ select{background:#2c2f36;color:var(--txt);border:1px solid #42464f;border-radiu
   </div>
 </main>
 <script>
-const W = 24, H = 16, Z = 26, NAMES = ['idle', 'run1', 'run2', 'jump', 'bark', 'idle_left', 'run1_left', 'run2_left', 'jump_left', 'bark_left'];
+const W = 24, H = 16, Z = 26, NAMES = ['idle', 'run1', 'run2', 'jump', 'bark', 'hurt', 'idle_left', 'run1_left', 'run2_left', 'jump_left', 'bark_left', 'hurt_left'];
 const mirrorRows = rows => rows.map(r => r.slice().reverse());
 const COL = { '.': null, K: '#000000', W: '#fcfcfc', T: '#881400', R: '#f83800' };
 const I18N = {
@@ -378,7 +378,7 @@ const BARK_W = 18 + 4 * 18 + 16; // wave spawns 18 px ahead, moves 4 px/frame fo
 function preview() {
   tick = Math.floor(performance.now() * 0.06); const s = +$('pvScale').value, mode = $('pvMode').value, left = $('pvLeft').checked, withB = $('pvBand').checked;
   const bt = tick % 48; // bark loop: B pressed at bt 0, bark frame while bt < 12 (game: bark_cd > 12), wave lives 19 frames
-  const sfx = left ? '_left' : '', list = (mode === 'all' ? ['idle', 'run1', 'run2', 'jump', 'bark'] : [mode === 'walk' ? ['run1', 'idle', 'run2', 'idle'][Math.floor(tick / 10) % 4] : mode === 'bark' ? (bt < 12 ? 'bark' : 'idle') : mode]).map(n => n + sfx);
+  const sfx = left ? '_left' : '', list = (mode === 'all' ? ['idle', 'run1', 'run2', 'jump', 'bark', 'hurt'] : [mode === 'walk' ? ['run1', 'idle', 'run2', 'idle'][Math.floor(tick / 10) % 4] : mode === 'bark' ? (bt < 12 ? 'bark' : 'idle') : mode]).map(n => n + sfx);
   const pad = 8 * s, extra = mode === 'bark' ? (BARK_W - W) * s : 0, w = list.length * (W * s + pad) + pad + extra, h = H * s + pad * 2 + 4 * s + (mode === 'bark' ? 14 : 0);
   if (pv.width !== w || pv.height !== h) { pv.width = w; pv.height = h; }
   px.fillStyle = $('pvSky').value; px.fillRect(0, 0, w, h);

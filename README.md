@@ -20,6 +20,7 @@ A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an orig
 - Midpoint checkpoint in each stage. Time bonus at the doghouse.
 - **Barry never dies.** This game is made in memory of Barry, so nothing kills him: every failure (falling into a pit or the river, an enemy, hedgehog spikes, the timer running out) calls the balloon rescue instead. The challenge stays: each rescue costs a life, and with no lives left it is GAME OVER ("BARRY WILL WAIT FOR YOU", Barry shown safe) and the game starts again from the title, stage 1-1.
 - **Balloon rescue (this `game-ballon` version):** from a pit, the rig rises from below with him; anywhere else (enemy, timer) the empty rig swoops down to where he stands, catches him and lifts him off (`rescue()` in `game.c`, rig_phase 3 = swoop). Details: a basket under a big bunch of pink and gold balloons (seven 16x16 balloons) catches Barry (sprite palettes 1 and 3 switch red->pink and orange->gold only while the rescue is on screen), confetti bursts, and he floats off the top of the screen. The WORLD card shows the new life count, then the stage reloads at the stage start (or at the midpoint checkpoint once passed), with enemies, boxes and the timer reset. The balloons then lower him back and the empty basket floats away (1 s of blinking safety). The red bandana still absorbs one enemy hit before the balloons are needed. There is no death animation any more.
+- **Hit / fall reaction:** when an enemy hits him, Barry yelps (`SFX_YELP`, a 'ki-yi!'), shows his hurt frame (ear flipped up, eyes squeezed, mouth open) and hops back away from the enemy with two dizzy stars circling over his head; no control and no enemy contact during the hop. With the bandana he just loses it and plays on; without it he stays dazed with the stars until the balloons arrive. Falling into a pit shows the hurt frame and a sliding 'aaah' (`SFX_FALL`); he is rescued once he drops to y 236. Code: `hurt()`, `ouch`/`dazed`/`falling`, `draw_stars()` in `game.c`; star tile `STAR` in `gen_assets.py`.
 - Title and ending screens show a 4-colour NES portrait made from a real photo of Barry (`lora/barry/work/facecrops/f_16.png`).
 
 ## Files
@@ -40,7 +41,7 @@ sh build.sh
 - `/offline.html` is an older single-file jsnes version (`web/barrys_big_walk.html`, made by `node web/make_web.js`; needs regenerating after each build).
 
 ## Editing Barry's sprite
-Barry's 4 frames (idle, run1, run2, jump; 24x16) are in `barry_sprite.json`. Edit them in the browser:
+Barry's frames (idle, run1, run2, jump, bark, hurt; 24x16) are in `barry_sprite.json`. Edit them in the browser:
 ```sh
 ../../.venv/Scripts/python.exe -I sprite_editor.py   # then open http://127.0.0.1:8767/
 ```
