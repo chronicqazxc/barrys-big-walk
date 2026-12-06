@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!-- Barry's Big Walk, MIT License. Emulator: jsnes 1.2.1 (c) Ben Firshman and contributors, Apache License 2.0, https://github.com/bfirsh/jsnes -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -57,6 +58,7 @@
     background: rgba(0,0,0,0.5); color: #fff; display: none;
   }
   body.touch #sound { display: block; }
+  #credit { position: absolute; left: calc(6px + env(safe-area-inset-left)); bottom: 4px; z-index: 2; font-size: 10px; opacity: .35; color: #fff; text-decoration: none; }
   @media (orientation: portrait) and (max-width: 700px) {
     .btn { width: 76px; height: 76px; font-size: 26px; }
     .btn.ab { width: 88px; height: 88px; font-size: 30px; }
@@ -67,6 +69,7 @@
 <div id="screen">
   <canvas id="scr" width="256" height="240"></canvas>
   <div id="err"></div>
+  <a id="credit" href="THIRD_PARTY.md" target="_blank" rel="noopener">Powered by jsnes (Apache-2.0)</a>
   <button id="sound" type="button">Sound: on</button>
 </div>
 <div id="pad">

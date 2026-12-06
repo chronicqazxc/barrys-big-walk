@@ -6,7 +6,8 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const romPath = path.join(root, 'build', 'barrys_big_walk.nes');
-const jsnesPath = 'C:/Users/chronicqazxc/comfy-tools/nes-test/node_modules/jsnes/dist/jsnes.min.js';
+// Set JSNES_PATH to your jsnes dist file (npm i jsnes).
+const jsnesPath = process.env.JSNES_PATH || 'C:/Users/chronicqazxc/comfy-tools/nes-test/node_modules/jsnes/dist/jsnes.min.js';
 const templatePath = path.join(__dirname, 'player.template.html');
 const outPath = path.join(__dirname, 'barrys_big_walk.html');
 
