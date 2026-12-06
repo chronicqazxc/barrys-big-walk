@@ -972,9 +972,10 @@ void ending(void) {
     load_pal(title_pal); clear_nt(); hide_sprites();
     center_str(2, "BARRY MADE IT HOME!");
     portrait_screen(5);
-    center_str(17, "GOOD BOY, BARRY.");
+    center_str(17, "GOOD GIRL, BARRY.");
     put_str(0x2000 + (20 << 5) + 9, "SCORE ");
     for (k = 0; k < 6; ++k) PPUDATA = '0' + score[k];
+    center_str(22, "FOR BARRY, 2011-2026");
     center_str(24, "THANK YOU FOR PLAYING");
     center_str(26, "PUSH START");
     ppu_on();
