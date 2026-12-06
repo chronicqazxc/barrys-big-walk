@@ -54,5 +54,8 @@ Pencil/fill/picker, undo, onion skin, live NES-colour preview with game timing, 
 
 ## License and credits
 - Game code, graphics, music: MIT (`LICENSE`).
-- The web build bundles the jsnes emulator (Apache-2.0). See `THIRD_PARTY.md` and `licenses/`.
-- Online: https://chronicqazxc.github.io/barrys-big-walk/ (deployed by `.github/workflows/pages.yml`; set Settings > Pages > Source to "GitHub Actions").
+- The web player (`web/index.html`) loads EmulatorJS from its CDN; the offline single-file page (`web/barrys_big_walk.html`) bundles jsnes (Apache-2.0). See `THIRD_PARTY.md` and `licenses/`.
+- Online: https://chronicqazxc.github.io/barrys-big-walk/ (offline fallback: /offline.html) (deployed by `.github/workflows/pages.yml`; set Settings > Pages > Source to "GitHub Actions").
+
+## In memory
+Barry's memorial site: https://barry.waynehsiao.app/ (linked from the start page).

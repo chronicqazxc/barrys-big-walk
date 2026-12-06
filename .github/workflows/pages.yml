@@ -21,7 +21,9 @@ jobs:
       - name: Assemble site
         run: |
           mkdir _site
-          cp web/barrys_big_walk.html _site/index.html
+          cp web/index.html web/barry.jpg _site/
+          cp build/barrys_big_walk.nes _site/game.nes
+          cp web/barrys_big_walk.html _site/offline.html
           cp -r licenses _site/licenses
           cp LICENSE THIRD_PARTY.md _site/
       - uses: actions/configure-pages@v5

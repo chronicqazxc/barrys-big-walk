@@ -10,8 +10,8 @@ const os = require('os');
 const WEB = __dirname;
 const ROM = path.join(__dirname, '..', 'build', 'barrys_big_walk.nes');
 const PORT = process.env.PORT || 8080;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.nes': 'application/octet-stream' };
-const ROUTES = { '/': 'index.html', '/index.html': 'index.html', '/offline.html': 'barrys_big_walk.html', '/game.nes': ROM };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.nes': 'application/octet-stream', '.jpg': 'image/jpeg' };
+const ROUTES = { '/': 'index.html', '/index.html': 'index.html', '/offline.html': 'barrys_big_walk.html', '/game.nes': ROM, '/barry.jpg': 'barry.jpg' };
 
 http.createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
