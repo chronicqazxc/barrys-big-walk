@@ -2,18 +2,21 @@
 
 A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an original game in the classic side-scrolling style (run, jump, stomp, blocks with prizes), not a copy of any existing game.
 
-**ROM:** `build/barrys_big_walk.nes` (iNES, mapper 0 / NROM-256, 32 KB PRG + 8 KB CHR, vertical mirroring). Runs in any NES emulator (Mesen, FCEUX, Nestopia, RetroArch) and on flash carts.
+**ROM:** `build/barrys_big_walk.nes` (iNES, mapper 4 / MMC3: 128 KB PRG, 16 KB CHR, 8 KB work RAM, vertical mirroring). Runs in common NES emulators (Mesen, FCEUX, Nestopia, RetroArch); on a flash cart it needs MMC3 support (not tried on hardware).
 
 ## Controls
 | Button | Action |
 |---|---|
 | D-pad left/right | walk |
+| D-pad down | on a burrow mound: go down it |
+| Select | title screen after a game over: CONTINUE / NEW GAME |
 | A | jump (hold for a higher jump) |
 | B | hold to run; with the **squeaky rubber duck** power-up, press to bark (bark wave knocks out enemies in front) |
 | Start | start / pause |
 
 ## Game
-- 3 stages: 1-1 PARK, 1-2 RIVERSIDE, 1-3 TEMPLE STREET. Reach Barry's doghouse at the end.
+- 8 worlds of 4 stages (32), designed in `DESIGN.md`: parks, burrows, treetops with moving platforms, swim stages, fish bridges, night streets, a snowy forest, and a house with a boss at the end of every world (The Big Vacuum: touch its plug or bark 5 times). 8-4 is a burrow maze, a flooded cellar and Old Thunder (ring the home bell or bark 8 times).
+- Secrets: bonus rooms down burrow mounds, hidden golden carrots (extra life), warps to worlds 2-4 in 1-2 and 5-8 in 4-2. 4-4 and 7-4 loop until you take the lane the arrows show.
 - Paw boxes: hit from below for a carrot (Barry likes carrots). Power-up boxes (2 per stage) work like Mario's mushroom / fire flower:
   - plain Barry gets the **red bandana**: it absorbs one hit;
   - Barry with the bandana gets a **squeaky rubber duck** (bath toy): it rises out of the box, hops, then slides along like the bandana. Collected, his bandana turns **purple** (like his real purple bandana) and B now fires the **bark wave**. Plain or red-bandana Barry can only run, not bark.
@@ -21,19 +24,21 @@ A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an orig
   - Code: `powered` 0/1/2, `O_DUCK`, `band_col()`/`band_pal()` in `game.c`; art `DUCK_IT` in `gen_assets.py` (16x16, SP3: orange beak, light orange body; flipped when it slides left). The purple is SP1 colour 3 (`DUCK_BAND_COL`), which the collar shares, so the collar turns purple too.
 - **Cheat code:** on the title screen press UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT B A. A sparkly sound (`SFX_CHEAT`) plays and "CHEAT ON" appears. Barry then starts every game with the duck (level 2). A hit still drops one level, and every balloon rescue (a hit while plain, a pit, the timer) gives the duck back. The cheat stays on until reset or power-off. Code: `cheat`, `cheat_seq` in `game.c`.
 - Carrots: 10 points each, 100 carrots = extra life. (In the code they are still called `bone`/`BONE`.)
-- Enemies: walking pigeon (stomp or bark), flying pigeon (stomp or bark), hedgehog (spiky: **bark only**, so get the duck first or jump over it).
-- Midpoint checkpoint in each stage. Time bonus at the doghouse.
-- **Barry never dies.** This game is made in memory of Barry, so nothing kills him: every failure (falling into a pit or the river, an enemy, hedgehog spikes, the timer running out) calls the balloon rescue instead. The challenge stays: each rescue costs a life, and with no lives left it is GAME OVER ("BARRY WILL WAIT FOR YOU", Barry shown safe) and the game starts again from the title, stage 1-1.
+- Enemies: pigeons, flap pigeons, gulls, roly bugs (stomp, then kick the ball), squirrels, lantern magpies and fireworks can be stomped or barked; hedgehogs, burrs, koi and jellyfish are **bark only**; ember pops and thunder bolts can only be dodged. In water nothing can be stomped.
+- GAME OVER keeps the world reached until reset: the title offers to continue there.
+- Midpoint checkpoint in most stages (none in the houses). Time bonus at the doghouse.
+- **Barry never dies.** This game is made in memory of Barry, so nothing kills him: every failure (falling into a pit or the river, an enemy, hedgehog spikes, the timer running out) calls the balloon rescue instead. The challenge stays: each rescue costs a life, and with no lives left it is GAME OVER ("BARRY WILL WAIT FOR YOU", Barry shown safe) and the game returns to the title.
 - **Balloon rescue (this `game-ballon` version):** from a pit, the rig rises from below with him; anywhere else (enemy, timer) the empty rig swoops down to where he stands, catches him and lifts him off (`rescue()` in `game.c`, rig_phase 3 = swoop). Details: a basket under a big bunch of pink and gold balloons (seven 16x16 balloons) catches Barry (sprite palettes 1 and 3 switch red->pink and orange->gold only while the rescue is on screen), confetti bursts, and he floats off the top of the screen. The WORLD card shows the new life count, then the stage reloads at the stage start (or at the midpoint checkpoint once passed), with enemies, boxes and the timer reset. The balloons then lower him back and the empty basket floats away (1 s of blinking safety). The red bandana still absorbs one enemy hit before the balloons are needed. There is no death animation any more.
 - **Hit / fall reaction:** when an enemy hits him, Barry yelps (`SFX_YELP`, a 'ki-yi!'), shows his hurt frame (ear flipped up, eyes squeezed, mouth open) and hops back away from the enemy with two dizzy stars circling over his head; no control and no enemy contact during the hop. With the bandana he just loses it and plays on; without it he stays dazed with the stars until the balloons arrive. Falling into a pit shows the hurt frame and a sliding 'aaah' (`SFX_FALL`); he is rescued once he drops to y 236. Code: `hurt()`, `ouch`/`dazed`/`falling`, `draw_stars()` in `game.c`; star tile `STAR` in `gen_assets.py`.
 - Title and ending screens show a 4-colour NES portrait made from a real photo of Barry (`lora/barry/work/facecrops/f_16.png`).
 
 ## Files
-- `gen_assets.py`: draws all graphics (CHR), builds the 3 level maps, palettes, music and sound effects -> `build/chr.bin`, `build/assets.h`, previews `build/*_preview.png`.
+- `levels.py`: the 38 maps (32 stages, 8-4 parts B and C, 4 bonus rooms) and a validator that replays Barry's jump physics to prove goals, switches and mounds are reachable (`python -I levels.py [map ids]`, a few minutes for all).
+- `gen_assets.py`: draws all graphics (CHR), palettes, music and sound effects, packs the maps -> `build/chr.bin`, `build/maps.bin`, `build/assets.h`, previews `build/maps/*.png`.
 - `game.c`: game logic (C, cc65). `crt0.s`: startup, NMI (OAM DMA, column streaming, sprite-0 HUD split), joypad. `barry.cfg`: linker map.
 - `build.sh`: builds the ROM (Git Bash). Needs cc65 in `C:\Users\chronicqazxc\comfy-tools\cc65`.
 - Balloon code: `game.c` pstate 3 (carried up) / 4 (lowered back), `draw_rig`, `confetti_tick`; `play_level()` returns 2 after a rescue and `main()` replays the stage without the card. Art in `gen_assets.py`: `BAL_RED`/`BAL_GOLD` (16x16 balloons), `BASKET`, `CONF` sprites, `CROW1/2` (pigeon).
-- `test/`: headless tests with jsnes (`run.js` scripted input + screenshots, `lag.js` slowdown profiler, `planner.js` lookahead bot that plays the levels).
+- `test/`: headless tests with jsnes (`run.js` scripted input + screenshots, `lag.js` slowdown profiler, `planner.js` lookahead bot, written for the old 3-stage game). `test/mechanics.js` checks the game rules, `test/stages.js` loads and runs every map and reports slowdown, `test/profile.js` shows CPU time per function.
 
 ## Rebuild
 ```sh

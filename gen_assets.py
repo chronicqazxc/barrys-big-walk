@@ -5,7 +5,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, 'build')
-os.makedirs(BUILD, exist_ok=True)
+os.makedirs(os.path.join(BUILD, 'maps'), exist_ok=True)
 PHOTO = r'C:\Users\chronicqazxc\Documents\ComfyUI\lora\barry\work\facecrops\f_16.png'
 
 # ---------------------------------------------------------------- NES palette (2C02, common)
@@ -44,7 +44,7 @@ class Table:
         i = self.free.pop(0); self.slots[i] = b; self.index[b] = i; return i
     def used(self): return sum(1 for s in self.slots if s is not None)
 
-bg = Table(); sp = Table()
+bg = Table(); sp = Table(); port = Table()   # port = title/ending screens (font + portrait), its own CHR bank
 
 # ---------------------------------------------------------------- font (5x7 + black drop shadow)
 F = {
@@ -86,14 +86,13 @@ def glyph(ch):
             if c == '1': pix[y][x+1] = 2
     return pix
 for ch in F:
-    for t in (bg, sp): t.put(ord(ch), glyph(ch))
+    for t in (bg, sp, port): t.put(ord(ch), glyph(ch))
 for code in FONT_CODES:            # unused font codes stay blank
-    for t in (bg, sp):
+    for t in (bg, sp, port):
         if t.slots[code] is None: t.put(code, [[0]*8]*8)
-# the sprite table doubles as the title/ending BG table (text only uses glyphs), so blank font codes that no
-# text uses are free for sprites.  "'" is kept blank because a string in game.c prints it.
+# no text is drawn with sprites: every font slot of the sprite table that has no glyph is free for sprites
 for code in FONT_CODES:
-    if chr(code) not in F and chr(code) != "'":
+    if chr(code) not in F:
         sp.slots[code] = None; sp.free.append(code)
 
 # ---------------------------------------------------------------- helpers
@@ -478,12 +477,105 @@ MT['LANTERN'] = (rows16("""
 .......11......."""), 2, 0)
 MT['HUDDOT'] = None  # tile only
 
+def art(fn):
+    return [''.join(str(fn(x, y)) for x in range(16)) for y in range(16)]
+MT['EMBER'] = (art(lambda x, y: 0 if y < 3 and (x + y * 3) % 7 else 3 if (x * 5 + y * 3) % 11 < 3 else 2 if y > 2 else 3), 2, 0)
+MT['THORN'] = (art(lambda x, y: (3 if x % 4 in (1, 2) and y >= 6 - 3 * (x % 4 == 1) else 0) if y < 8 else 2 if (x + y) % 5 else 1), 2, 1)
+MT['BURROW'] = (rows16("""
+0000000000000000
+0000011111100000
+0001133333311000
+0013332222333100
+0132221111222310
+1322111111112231
+1321111111111231
+1321111111111231
+1332211111122331
+1333322222233331
+1323333333333231
+1333332333333331
+1233333333323331
+1333323333333321
+1333333323333331
+1111111111111111"""), 0, 1)
+MT['TUBE'] = (rows16("""
+1111111111111111
+1233333333333321
+1111111111111111
+0123332222333210
+0123322332233210
+0123223333223210
+0123233223323210
+0123232222323210
+0123233223323210
+0123223333223210
+0123322332233210
+0123332222333210
+1111111111111111
+1233333333333321
+1233333333333321
+1111111111111111"""), 2, 1)
+MT['PLUG'] = (rows16("""
+0000000000000000
+0000030000300000
+0000030000300000
+0000030000300000
+0001111111111000
+0013333333333100
+0013333333333100
+0013322222233100
+0013322222233100
+0001333333331000
+0000133333310000
+0000001221000000
+0000000122100000
+0000000012210000
+0000000001221111
+0000000000122222"""), 2, 0)
+MT['BELL'] = (rows16("""
+0000000110000000
+0000001331000000
+0000013333100000
+0000133233310000
+0001332333331000
+0001323333331000
+0001323333331000
+0001333333331000
+0013333333333100
+0133333333333310
+1111111111111111
+1222222222222221
+1111111111111111
+0000001331000000
+0000001331000000
+0000000110000000"""), 2, 0)
+MT['HIDDEN'] = (["." * 16] * 16, 0, 0)
+MT['HIDGOLD'] = (["." * 16] * 16, 0, 0)
+def arrow_rows(kind):
+    def f(x, y):
+        if kind == 'R': x, y = y, 15 - x
+        if kind == 'D': y = 15 - y
+        d = abs(x * 2 - 15)
+        if 2 <= y <= 8: return 2 if d <= (y - 2) * 2 + 1 else 0
+        if 9 <= y <= 13: return 2 if d <= 5 else 0
+        return 0
+    return art(f)
+MT['ARRU'] = (arrow_rows('U'), 1, 0)
+MT['ARRD'] = (arrow_rows('D'), 1, 0)
+MT['ARRR'] = (arrow_rows('R'), 1, 0)
+DIGITS = ['D%d' % n for n in range(2, 9)]
+for n in DIGITS: MT[n] = None
+
 MT_ORDER = ['SKY','GRASS','DIRT','STONE','BOXB','BOXT','USED','BONE','CLOUDL','CLOUDR','BUSHL','BUSHR',
             'LOG','ROOFL','ROOFR','WALLL','WALLR','WATERT','WATER','STUMPT','STUMP','FENCE','LANTERN']
 MT_ID = {n: i for i, n in enumerate(MT_ORDER)}
 mt_tiles = []   # list of (tl,tr,bl,br)
 mt_pal = []; mt_solid = []
+MT_ORDER += ['EMBER','THORN','BURROW','TUBE','PLUG','BELL','HIDDEN','HIDGOLD','ARRU','ARRD','ARRR'] + DIGITS
+MT_ID = {n: i for i, n in enumerate(MT_ORDER)}
 for n in MT_ORDER:
+    if n in DIGITS:                 # world number above a warp mound: one font tile, white (BG palette 1)
+        mt_tiles.append([ord(n[1]), 0, 0, 0]); mt_pal.append(1); mt_solid.append(0); continue
     rows, pal, solid = MT[n]
     t = split_tiles(grid(rows), 16, 16)
     mt_tiles.append([bg.add(x) for x in t]); mt_pal.append(pal); mt_solid.append(solid)
@@ -795,6 +887,254 @@ STAR = spr16("""
 SPR0 = [[0]*8 for _ in range(8)]; SPR0[0][0] = 1; SPR0[0][1] = 1
 SPR0_TILE = sp.add(SPR0)
 
+# ---- enemies and gimmicks of worlds 1-8.  SP2: 1 black 2 dark grey 3 light grey.  SP3: 1 black 2 orange 3 light orange
+def art8(txt): return spr16(txt, 8, 8)[0]
+ROLY1 = spr16("""
+................
+................
+................
+................
+................
+......11111.....
+....113232311...
+...13323232331..
+..1332323232321.
+.11132323232321.
+1313232323232321
+1333232323232321
+.111111111111111
+..1.1..1.1..1...
+..1.1..1.1..1...
+................""")
+ROLY2 = spr16("""
+................
+................
+................
+................
+.....111111.....
+...1133223311...
+..133223322331..
+..132233223321..
+.13223322332231.
+.12233223322331.
+.12332233223321.
+.13322332233221.
+..133223322331..
+..132233223321..
+...1133223311...
+.....111111.....""")
+KOI = spr16("""
+................
+................
+................
+.....1111.......
+...11333311...11
+..1333223331.131
+.13133322233132.
+1333333332223320
+.1333222333223..
+..1333222333132.
+...11333311..131
+.....1111.....11
+......11........
+................
+................
+................""".replace('0', '.'))
+JELLY = spr16("""
+................
+.....111111.....
+...1133333311...
+..133333333331..
+.13322333322331.
+.13321333321331.
+.13333333333331.
+1333333333333331
+1111111111111111
+..2..2....2..2..
+..2..2....2..2..
+...2..2..2..2...
+...2..2..2..2...
+..2..2....2..2..
+................
+................""")
+EMBERB = spr16("""
+................
+.......1........
+......131.......
+......1331......
+.....13331..1...
+....133231.131..
+...13322331331..
+..133222333331..
+..132223332231..
+.13322233222331.
+.13222222222331.
+.13222222222231.
+..132222222231..
+...1332222331...
+....11333311....
+......1111......""")
+SQUIRREL = spr16("""
+................
+..........1111..
+.........133331.
+..1.....1332233.
+.131....13223331
+.1331...13223331
+.13131..13223331
+133333111322331.
+13333331132231..
+.113333313223...
+...13233313321..
+...13223331331..
+...1322333111...
+....133223331...
+....13113311....
+...111.1111.....""")
+MAGPIE = spr16("""
+................
+...111..........
+..13131.........
+11333331....11..
+..122221111221..
+...1223333221...
+....12222221....
+......1..1......
+.....111111.....
+....13333331....
+...1323333231...
+...1323333231...
+...1323333231...
+....13333331....
+.....111111.....
+................""")
+BURR = spr16("""
+................
+................
+................
+................
+.......1........
+...1..121..1....
+....1122211.....
+...112222221....
+.1122322232211..
+...123222232....
+..11222222221...
+.1.122222221.1..
+....1122211.....
+...1..121..1....
+.......1........
+......1.1.......""")
+ROCKET = spr16("""
+................
+................
+................
+................
+................
+....11111111....
+..11333333331.22
+.133322333331223
+.133322333331223
+..11333333331.22
+....11111111....
+................
+................
+................
+................
+................""")
+PLAT = [art8("""
+.1111111
+13333333
+13232323
+13333333
+12222222
+.1111111
+........
+........"""), art8("""
+11111111
+33333333
+23232323
+33333333
+22222222
+11111111
+........
+........""")]
+SPARK = art8("""
+...3....
+.3.3.3..
+..323...
+3322233.
+..323...
+.3.3.3..
+...3....
+........""")
+ACORN = art8("""
+........
+...1....
+..222...
+.22222..
+.13331..
+.13331..
+..131...
+...1....""")
+DUST = art8("""
+........
+..222...
+.23332..
+2333332.
+2332332.
+.23332..
+..222...
+........""")
+BOLT = art8("""
+....33..
+...33...
+..33....
+.33333..
+...33...
+..33....
+.33.....
+.3......""")
+BUBBLE = art8("""
+..222...
+.23..2..
+.2...2..
+.2...2..
+..222...
+........
+........
+........""")
+def half32(fn):
+    """a mirror-symmetric 32x32 boss: only the left 16x32 half is stored (2 x 4 tiles)"""
+    rows = [''.join(str(fn(x, y)) for x in range(16)) for y in range(32)]
+    return [sp.add(t) for t in split_tiles(grid(rows), 16, 32)]
+def vac(x, y):                      # The Big Vacuum: handle, motor head with two angry eyes, wide nozzle
+    if y < 6: return 1 if (x in (10, 15) and y > 0) or (y == 1 and x > 10) else 0
+    if y < 24:
+        edge = 16 - min(12, 5 + (y - 6))
+        if x < edge: return 0
+        if x == edge or y == 6: return 1
+        if 12 <= y <= 15 and 8 <= x <= 11: return 1 if (x >= 10 and y >= 13) else 3
+        if y == 11 and 7 <= x <= 12 and y - 11 == 0: return 1
+        if 19 <= y <= 20 and x >= 10: return 1
+        return 2
+    if y < 30:
+        if x < 1: return 0
+        return 1 if y in (24, 29) or x == 1 else 3 if y == 25 else 2
+    return 1 if 3 <= x <= 7 else 0
+def cloudb(x, y):                   # Old Thunder: a dark cloud with a scowl
+    def inside(x, y):
+        return any((x - cx) ** 2 + (y - cy) ** 2 <= r * r for cx, cy, r in ((15, 12, 10), (7, 17, 7), (15, 18, 9)))
+    if not inside(x, y):
+        return 3 if 27 <= y <= 31 and x in (8 - (y - 27) // 2, 14 - (y - 27) // 2) else 0
+    if not (inside(x - 1, y) and inside(x, y - 1) and inside(x, y + 1)): return 1
+    if 13 <= y <= 17 and 8 <= x <= 12: return 1 if (x >= 10 and y >= 14) else 3
+    if y == 11 + (x - 7) // 2 and 7 <= x <= 13: return 1
+    if y == 22 and x >= 11: return 1
+    return 2
+BOSSV = half32(vac)
+BOSSC = half32(cloudb)
+
 # ---------------------------------------------------------------- portrait from Barry's photo
 img = Image.open(PHOTO).convert('RGB')
 w, h = img.size
@@ -832,200 +1172,39 @@ port_map = []
 for ty in range(PH // 8):
     for tx in range(PW // 8):
         t = [row[tx*8:tx*8+8] for row in idx[ty*8:ty*8+8]]
-        port_map.append(sp.add(t))
+        port_map.append(port.add(t))
 pv = Image.new('RGB', (PW, PH))
 for y in range(PH):
     for x in range(PW): pv.putpixel((x, y), pal_rgb[idx[y][x]])
 pv.resize((PW*4, PH*4), Image.NEAREST).save(os.path.join(BUILD, 'portrait_preview.png'))
 
-# ---------------------------------------------------------------- levels
-ROWS = 13
-class Level:
-    def __init__(s, w):
-        s.w = w; s.g = [['SKY']*w for _ in range(ROWS)]; s.objs = []
-    def set(s, c, r, n):
-        if 0 <= c < s.w and 0 <= r < ROWS: s.g[r][c] = n
-    def ground(s, c0, c1, top=11):
-        for c in range(c0, c1):
-            for r in range(top, ROWS): s.set(c, r, 'G')
-    def pit(s, c0, c1):
-        for c in range(c0, c1):
-            for r in range(ROWS): s.set(c, r, 'SKY')
-    def water(s, c0, c1):
-        s.pit(c0, c1)
-        for c in range(c0, c1): s.set(c, 11, 'WATERT'); s.set(c, 12, 'WATER')
-    def row(s, c, r, txt):
-        m = {'S':'STONE','?':'BOXB','T':'BOXT','o':'BONE','L':'LOG','U':'USED','N':'LANTERN','F':'FENCE'}
-        for i, ch in enumerate(txt):
-            if ch != ' ': s.set(c+i, r, m[ch])
-    def cloud(s, c, r): s.set(c, r, 'CLOUDL'); s.set(c+1, r, 'CLOUDR')
-    def bush(s, c, r=10): s.set(c, r, 'BUSHL'); s.set(c+1, r, 'BUSHR')
-    def stump(s, c, h, base=10):
-        for i in range(h): s.set(c, base - i, 'STUMP')
-        s.set(c, base - h + 1, 'STUMPT')
-    def stairs(s, c, n, up=True, base=10, mat='STONE'):
-        for i in range(n):
-            hgt = i + 1 if up else n - i
-            for k in range(hgt): s.set(c + i, base - k, mat)
-    def house(s, c):
-        s.set(c, 9, 'ROOFL'); s.set(c+1, 9, 'ROOFR'); s.set(c, 10, 'WALLL'); s.set(c+1, 10, 'WALLR')
-        s.goal = c
-    def enemy(s, c, r, t): s.objs.append((c, r, t))
-    def finish(s):
-        g = s.g
-        for r in range(ROWS):
-            for c in range(s.w):
-                if g[r][c] == 'G':
-                    g[r][c] = 'GRASS' if (r == 0 or g[r-1][c] not in ('G', 'GRASS', 'DIRT')) else 'DIRT'
-        s.objs.sort()
-        return s
-
-VAC, CROW, HEDGE = 1, 2, 3
-
-def level1():
-    L = Level(176)
-    L.ground(0, 176)
-    for c in range(2, 176, 13): L.cloud(c, 1 + (c * 7) % 3)
-    for c in (6, 30, 58, 92, 118, 146): L.bush(c)
-    L.row(3, 10, 'FFFF')
-    L.row(12, 7, '?')
-    L.row(16, 7, 'S?STS')
-    L.row(18, 3, '?')
-    L.row(24, 6, 'oooo')
-    L.stump(28, 2)
-    L.stump(38, 3)
-    L.stump(46, 3)
-    L.enemy(22, 10, VAC); L.enemy(34, 10, VAC); L.enemy(42, 10, VAC); L.enemy(43, 10, VAC)
-    L.row(40, 7, 'ooo')
-    L.pit(54, 56)
-    L.row(53, 7, 'oooo')
-    L.row(60, 7, 'S?S?')
-    L.row(64, 3, 'SSSSSSSS')
-    L.row(65, 2, 'oooooo')
-    L.enemy(66, 2, VAC)
-    L.enemy(70, 6, CROW)
-    L.pit(72, 75)
-    L.row(78, 7, '?')
-    L.row(84, 7, 'S?S')
-    L.row(85, 3, 'T')
-    L.enemy(86, 10, VAC); L.enemy(90, 10, HEDGE)
-    L.row(92, 6, 'ooo')
-    L.stairs(96, 4)
-    L.pit(100, 102)
-    L.stairs(102, 4, up=False)
-    L.row(99, 4, 'oo')
-    L.enemy(108, 10, VAC); L.enemy(110, 10, VAC)
-    L.row(110, 7, '?T?')
-    L.enemy(116, 10, HEDGE); L.enemy(120, 5, CROW)
-    L.pit(124, 132)
-    L.row(125, 9, 'LL'); L.row(129, 9, 'LL')
-    L.row(125, 5, 'oo'); L.row(129, 5, 'oo')
-    L.row(136, 6, 'ooooo')
-    L.enemy(138, 10, VAC); L.enemy(142, 10, VAC); L.enemy(144, 4, CROW)
-    L.stairs(150, 8)
-    L.row(158, 10, 'S')
-    for r in range(3, 11): L.set(158, r, 'STONE')
-    L.house(166)
-    L.check = 88
-    L.name = 'PARK'
-    return L.finish()
-
-def level2():
-    L = Level(176)
-    L.ground(0, 176)
-    for c in range(4, 176, 11): L.cloud(c, 1 + (c * 5) % 3)
-    for c in (8, 44, 82, 120, 150): L.bush(c)
-    L.row(12, 7, '?S?')
-    L.enemy(18, 10, HEDGE)
-    L.water(22, 26)
-    L.row(22, 8, 'oooo')
-    L.stump(28, 2); L.stump(32, 3)
-    L.enemy(30, 10, VAC)
-    L.water(34, 40)
-    L.row(35, 8, 'LL'); L.row(38, 6, 'L')
-    L.row(35, 6, 'oo')
-    L.enemy(37, 3, CROW)
-    L.row(46, 7, 'S?SS')
-    L.row(47, 3, 'T')
-    L.enemy(50, 10, HEDGE); L.enemy(54, 10, VAC)
-    L.water(58, 66)
-    L.row(59, 8, 'LLL'); L.row(63, 6, 'LL')
-    L.row(59, 6, 'ooo'); L.row(63, 4, 'oo')
-    L.enemy(62, 4, CROW)
-    L.stump(68, 2); L.stump(71, 4); L.stump(74, 6)
-    L.row(73, 2, 'ooo')
-    L.water(75, 79)
-    L.stump(79, 6); L.stump(80, 4)
-    L.enemy(86, 10, VAC); L.enemy(88, 10, VAC); L.enemy(92, 6, CROW)
-    L.row(90, 7, '???')
-    L.water(96, 104)
-    L.row(97, 9, 'LL'); L.row(100, 7, 'LL'); L.row(103, 9, 'L')
-    L.row(100, 5, 'oo')
-    L.enemy(108, 10, HEDGE); L.enemy(111, 10, HEDGE)
-    L.row(114, 7, 'S?S')
-    L.water(118, 121)
-    L.enemy(124, 10, VAC); L.enemy(126, 5, CROW); L.enemy(130, 10, HEDGE)
-    L.row(128, 6, 'oooo')
-    L.water(134, 142)
-    L.row(135, 8, 'L'); L.row(137, 6, 'L'); L.row(139, 4, 'L'); L.row(141, 7, 'L')
-    L.row(139, 2, 'o')
-    L.stairs(148, 6, mat='STUMP')
-    for c in range(148, 154): L.set(c, 10 - (c - 148), 'STUMPT')
-    L.house(164)
-    L.enemy(158, 10, VAC)
-    L.check = 82
-    L.name = 'RIVERSIDE'
-    return L.finish()
-
-def level3():
-    L = Level(184)
-    L.ground(0, 184)
-    for c in range(3, 184, 9): L.set(c, 10, 'LANTERN')
-    L.row(10, 7, 'S?S?S')
-    L.row(12, 3, 'T')
-    L.enemy(16, 10, VAC); L.enemy(20, 10, HEDGE)
-    L.stairs(24, 3); L.pit(27, 30); L.stairs(30, 3, up=False)
-    L.row(27, 5, 'ooo')
-    L.enemy(34, 10, VAC); L.enemy(36, 10, VAC); L.enemy(38, 6, CROW)
-    L.row(40, 7, 'SSSSSS'); L.row(42, 3, 'SS'); L.row(40, 6, 'oooooo')
-    L.enemy(44, 10, HEDGE)
-    L.pit(50, 54)
-    L.row(51, 8, 'SS')
-    L.enemy(56, 10, VAC); L.enemy(60, 4, CROW); L.enemy(62, 10, HEDGE)
-    L.row(58, 7, '?S?S?')
-    L.stairs(66, 5)
-    L.pit(71, 75)
-    L.row(72, 5, 'oo')
-    L.stairs(75, 5, up=False)
-    L.enemy(80, 10, VAC); L.enemy(83, 10, VAC); L.enemy(86, 10, VAC)
-    L.row(84, 7, 'T')
-    L.enemy(90, 5, CROW); L.enemy(94, 3, CROW)
-    L.pit(98, 106)
-    L.row(99, 8, 'SS'); L.row(102, 6, 'SS'); L.row(104, 8, 'S')
-    L.row(102, 4, 'oo')
-    L.enemy(110, 10, HEDGE); L.enemy(114, 10, HEDGE); L.enemy(116, 10, VAC)
-    L.row(112, 7, 'S?S?S')
-    L.row(113, 3, 'ooo')
-    L.pit(122, 124); L.pit(128, 130); L.pit(134, 136)
-    L.enemy(126, 10, VAC); L.enemy(132, 10, VAC); L.enemy(131, 5, CROW)
-    L.row(140, 7, '???')
-    L.enemy(144, 10, HEDGE); L.enemy(148, 10, VAC); L.enemy(150, 4, CROW)
-    L.stairs(156, 8)
-    for r in range(3, 11): L.set(164, r, 'STONE')
-    L.house(174)
-    L.check = 90
-    L.name = 'TEMPLE STREET'
-    return L.finish()
-
-LEVELS = [level1(), level2(), level3()]
+# ---------------------------------------------------------------- levels (levels.py)
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import levels
+ROWS = levels.ROWS
+MAPS = levels.build()
+_errs = levels.validate(MAPS, deep=False)
+if _errs: raise SystemExit('\n'.join(_errs))
 
 # ---------------------------------------------------------------- palettes
-def pal_block(sky, bg3):
-    return [sky, 0x0F, 0x17, 0x29,   sky, 0x0F, 0x30, 0x10,   sky, 0x0F, 0x27, 0x37,   sky] + bg3 + \
+def pal_block(sky, bg0, bg2, bg3):
+    return [sky] + bg0 + [sky, 0x0F, 0x30, 0x10] + [sky] + bg2 + [sky] + bg3 + \
            [sky, 0x0F, 0x30, 0x07,   sky, 0x0F, 0x30, 0x16,   sky, 0x0F, 0x00, 0x10,   sky, 0x0F, 0x17, 0x27]
-LEVEL_PALS = [pal_block(0x21, [0x0F, 0x00, 0x10]),
-              pal_block(0x22, [0x0F, 0x11, 0x21]),
-              pal_block(0x13, [0x0F, 0x00, 0x10])]
+BOX = [0x0F, 0x27, 0x37]
+THEME_PALS = [                                      # order = levels.PARK .. levels.HOUSE
+    pal_block(0x21, [0x0F, 0x17, 0x29], BOX, [0x0F, 0x00, 0x10]),          # park
+    pal_block(0x22, [0x0F, 0x17, 0x29], BOX, [0x0F, 0x11, 0x21]),          # river
+    pal_block(0x03, [0x0F, 0x07, 0x1A], [0x0F, 0x16, 0x27], [0x0F, 0x06, 0x16]),   # temple night
+    pal_block(0x31, [0x0F, 0x18, 0x1A], BOX, [0x0F, 0x08, 0x18]),          # tea hill
+    pal_block(0x25, [0x0F, 0x07, 0x19], [0x0F, 0x27, 0x38], [0x0F, 0x02, 0x12]),   # harbor dusk
+    pal_block(0x02, [0x0F, 0x10, 0x30], BOX, [0x0F, 0x11, 0x21]),          # snow night
+    pal_block(0x21, [0x0F, 0x18, 0x28], BOX, [0x0F, 0x1C, 0x2C]),          # seaside
+    pal_block(0x00, [0x0F, 0x07, 0x18], BOX, [0x0F, 0x2D, 0x10]),          # storm
+    pal_block(0x0F, [0x08, 0x07, 0x17], BOX, [0x0F, 0x08, 0x18]),          # burrow
+    pal_block(0x12, [0x0F, 0x1B, 0x2B], BOX, [0x0F, 0x01, 0x11]),          # underwater
+    pal_block(0x0F, [0x07, 0x17, 0x27], [0x07, 0x16, 0x27], [0x0F, 0x00, 0x10]),   # house
+]
 TITLE_PAL = [PORT_PAL[0], PORT_PAL[1], PORT_PAL[2], PORT_PAL[3],  0x0F, 0x0F, 0x30, 0x10,  0x0F, 0x0F, 0x27, 0x37,  0x0F, 0x0F, 0x16, 0x30,
              0x0F, PORT_PAL[1], PORT_PAL[2], PORT_PAL[3],  0x0F, 0x0F, 0x30, 0x16,  0x0F, 0x0F, 0x00, 0x10,  0x0F, 0x0F, 0x17, 0x27]
 CARD_PAL = [0x0F, 0x0F, 0x30, 0x10] * 4 + [0x0F, 0x0F, 0x30, 0x07,  0x0F, 0x0F, 0x30, 0x16,  0x0F, 0x0F, 0x00, 0x10,  0x0F, 0x0F, 0x17, 0x27]
@@ -1120,8 +1299,8 @@ SFX_ORDER = ['jump','bone','stomp','bump','bark','power','hurt','oneup','tick','
 # ---------------------------------------------------------------- emit chr.bin
 def table_bytes(t):
     return b''.join(s if s is not None else bytes(16) for s in t.slots)
-chr_bin = table_bytes(bg) + table_bytes(sp)
-assert len(chr_bin) == 8192
+chr_bin = table_bytes(bg) + table_bytes(sp) + table_bytes(port) + bytes(4096)
+assert len(chr_bin) == 16384
 open(os.path.join(BUILD, 'chr.bin'), 'wb').write(chr_bin)
 
 # ---------------------------------------------------------------- emit assets.h
@@ -1147,21 +1326,35 @@ arr('barry_band_l', [barry_band[k + '_left'] for k in FRAME_KEYS])
 H.append('#define BAND_X %d' % BAND_X); H.append('#define BAND_XL %d' % (16 - BAND_X)); H.append('#define BAND_Y %d' % BAND_Y)
 for nm, t in (('vac1', VAC1), ('vac2', VAC2), ('vacsq', VACSQ), ('crow1', CROW1), ('crow2', CROW2),
               ('hedge1', HEDGE1), ('hedge2', HEDGE2), ('bone_it', BONE_IT), ('treat_it', TREAT_IT), ('duck_it', DUCK_IT),
-              ('bark_spr', BARK)):
+              ('bark_spr', BARK), ('roly1', ROLY1), ('roly2', ROLY2), ('koi', KOI), ('jelly', JELLY), ('ember', EMBERB),
+              ('squirrel', SQUIRREL), ('magpie', MAGPIE), ('burr', BURR), ('rocket', ROCKET), ('plat', PLAT),
+              ('boss_v', BOSSV), ('boss_c', BOSSC)):
     arr('spr_' + nm, t)
-for i, L in enumerate(LEVELS):
-    flat = []
-    for r in range(ROWS):
-        flat += [MT_ID[n] for n in L.g[r]]
-    arr('lv%d_map' % i, flat)
-    o = []
-    for c, r, t in L.objs: o += [c, r, t]
-    arr('lv%d_obj' % i, o + [255, 0, 0])
-    H.append('#define LV%d_W %d' % (i, L.w))
-    H.append('#define LV%d_GOAL %d' % (i, L.goal))
-    H.append('#define LV%d_CHECK %d' % (i, L.check))
-    H.append('const char lv%d_name[] = "%s";' % (i, L.name))
-    arr('lv%d_pal' % i, LEVEL_PALS[i])
+for nm, t in (('SPARK', SPARK), ('ACORN', ACORN), ('DUST', DUST), ('BOLT', BOLT), ('BUBBLE', BUBBLE)):
+    H.append('#define %s_TILE %d' % (nm, t))
+# map blobs: 256-byte aligned in the 96 KB of data banks; game.c copies one to work RAM at $6000
+blob = bytearray(); m_page = []; m_pages = []
+for L in MAPS:
+    d = [L.w, L.theme, L.time // 10, L.flags, L.goal, 255 if L.check is None else L.check, len(L.burrows), len(L.gates)]
+    d += THEME_PALS[L.theme]                               # 32 palette bytes at 8
+    d += list(L.name.encode().ljust(24, b'\0'))            # stage name at 40
+    for b in L.burrows: d += list(b)
+    for g in L.gates: d += list(g)
+    for c, r, t, par in L.objs: d += [c, r, t, par]
+    d.append(255)
+    d += [len(d) & 0xFF, len(d) >> 8]          # placeholder, replaced below by the map offset
+    off = len(d)
+    d[-2], d[-1] = off & 0xFF, off >> 8
+    for r in range(ROWS): d += [MT_ID[n] for n in L.g[r]]
+    assert len(d) <= 0x1000, (L.name, len(d))
+    pages = (len(d) + 255) // 256
+    m_page.append(len(blob) // 256); m_pages.append(pages)
+    blob += bytes(d) + bytes(pages * 256 - len(d))
+assert len(blob) <= 96 * 1024, len(blob)
+print('map data', len(blob), 'bytes of', 96 * 1024)
+open(os.path.join(BUILD, 'maps.bin'), 'wb').write(blob + bytes(96 * 1024 - len(blob)))
+arr('map_page', m_page, 'unsigned int'); arr('map_pages', m_pages)
+arr('park_pal', THEME_PALS[0])
 arr('title_pal', TITLE_PAL); arr('card_pal', CARD_PAL)
 arr('portrait', port_map)
 H.append('#define PORT_W %d' % (PW // 8)); H.append('#define PORT_H %d' % (PH // 8))
@@ -1201,16 +1394,22 @@ for i, t in enumerate((CROW1, CROW2)):
     en.paste(draw_tiles(sp, t, 2, [0x21, 0x0F, 0x00, 0x10]), (22 + i * 20, 2))
 en.resize((en.width * 5, en.height * 5), Image.NEAREST).save(os.path.join(BUILD, 'enemy_preview.png'))
 # level maps preview
-for i, L in enumerate(LEVELS):
-    pal = LEVEL_PALS[i]
+COL = {1: (255, 0, 255), 2: (0, 0, 0), 3: (160, 80, 0), 4: (255, 128, 0), 5: (255, 200, 0), 6: (200, 200, 255), 7: (255, 255, 0),
+       8: (140, 70, 20), 9: (255, 255, 255), 10: (90, 90, 90), 11: (255, 0, 0), 13: (0, 255, 255), 14: (0, 255, 0), 15: (255, 80, 80), 16: (0, 128, 0)}
+for i, L in enumerate(MAPS):
+    pal = THEME_PALS[L.theme]
     im = Image.new('RGB', (L.w * 16, ROWS * 16), rgb(pal[0]))
+    tiles = {}
     for r in range(ROWS):
         for c in range(L.w):
             mid = MT_ID[L.g[r][c]]
-            p = pal[mt_pal[mid] * 4: mt_pal[mid] * 4 + 4]
-            im.paste(draw_tiles(bg, mt_tiles[mid], 2, p), (c * 16, r * 16))
-    for c, r, t in L.objs:
+            if mid not in tiles:
+                p = pal[mt_pal[mid] * 4: mt_pal[mid] * 4 + 4]
+                tiles[mid] = draw_tiles(bg, mt_tiles[mid], 2, p)
+            im.paste(tiles[mid], (c * 16, r * 16))
+    for c, r, t, par in L.objs:
         for dx in range(4, 12):
-            for dy in range(4, 12): im.putpixel((c*16+dx, r*16+dy), (255, 0, 255) if t == 1 else (0, 0, 0) if t == 2 else (160, 80, 0))
-    im.save(os.path.join(BUILD, 'level%d_preview.png' % (i + 1)))
-print('BG tiles used', bg.used(), 'SP tiles used', sp.used(), 'portrait pal', [hex(c) for c in PORT_PAL])
+            for dy in range(4, 12): im.putpixel((c*16+dx, r*16+dy), COL[t])
+    name = '%d-%d' % (i // 4 + 1, i % 4 + 1) if i < 32 else {32: '8-4b', 33: '8-4c'}.get(i, 'room%d' % (i - 33))
+    im.save(os.path.join(BUILD, 'maps', name + '.png'))
+print('BG tiles used', bg.used(), 'SP tiles used', sp.used(), 'title tiles', port.used(), 'portrait pal', [hex(c) for c in PORT_PAL])

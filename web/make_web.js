@@ -12,7 +12,7 @@ const templatePath = path.join(__dirname, 'player.template.html');
 const outPath = path.join(__dirname, 'barrys_big_walk.html');
 
 const rom = fs.readFileSync(romPath);
-if (rom.length !== 40976) console.warn('warning: ROM size ' + rom.length + ' (expected 40976)');
+if (rom.length !== 147472) console.warn('warning: ROM size ' + rom.length + ' (expected 147472)');
 const romB64 = rom.toString('base64');
 const jsnes = fs.readFileSync(jsnesPath, 'utf8');
 if (/<\/script/i.test(jsnes)) throw new Error('jsnes contains </script>; cannot inline');

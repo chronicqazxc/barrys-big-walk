@@ -1,5 +1,6 @@
 /* Barry's Big Walk - an NES platformer starring Barry the Jack Russell.
-   Build: see build.sh (cc65).  NROM-256, vertical mirroring, horizontal scrolling. */
+   Build: see build.sh (cc65).  Mapper 4 (MMC3): 128KB PRG, 16KB CHR, 8KB work RAM.
+   Vertical mirroring, horizontal scrolling.  Maps: levels.py.  Design: DESIGN.md. */
 #pragma static-locals (on)
 #include "build/assets.h"
 
@@ -28,14 +29,21 @@ unsigned char __fastcall__ pad_poll(void);
 
 #define SOLID(t) (mt_solid[t])
 
-/* ------------------------------------------------------------------ level tables */
-const unsigned char* const lv_map_tab[3] = { lv0_map, lv1_map, lv2_map };
-const unsigned char* const lv_obj_tab[3] = { lv0_obj, lv1_obj, lv2_obj };
-const unsigned char* const lv_pal_tab[3] = { lv0_pal, lv1_pal, lv2_pal };
-const char* const lv_name_tab[3] = { lv0_name, lv1_name, lv2_name };
-const unsigned char lv_w_tab[3] = { LV0_W, LV1_W, LV2_W };
-const unsigned char lv_goal_tab[3] = { LV0_GOAL, LV1_GOAL, LV2_GOAL };
-const unsigned char lv_check_tab[3] = { LV0_CHECK, LV1_CHECK, LV2_CHECK };
+/* ------------------------------------------------------------------ maps */
+/* a map is copied from the data banks to work RAM: 8 header bytes, 32 palette bytes, 24 name bytes, burrows (col, type, dest, col), loop gates
+   (col, lane), objects (col, row, type, param) ending with 255, the map offset, then 13 rows of metatiles */
+#define WRAM ((unsigned char*)0x6000)
+extern unsigned char mc_pages;
+void __fastcall__ map_copy(unsigned int page);
+void __fastcall__ chr_set(unsigned char first);
+#define F_SWIM 1
+#define F_THUNDER 4
+#define B_ROOM 0
+#define B_WARP 1
+#define B_MAP 2
+#define B_RETRY 3
+#define B_EXIT 4
+#define MAP_ROOM 34
 const unsigned char crow_wave[32] = { 8,10,11,13,14,15,16,16,16,16,15,14,13,11,10,8,
                                       8,6,5,3,2,1,0,0,0,0,1,2,3,5,6,8 };
 
@@ -63,12 +71,13 @@ const unsigned char cheat_seq[CHEAT_LEN] = { PAD_UP, PAD_UP, PAD_DOWN, PAD_DOWN,
 unsigned char score[6];
 unsigned int timer;
 unsigned char time_tick, hud_dirty;
-const unsigned char* lv_rows[13];
-unsigned char lv_w, lv_goal, lv_check;
-const unsigned char* lv_obj;
-unsigned char obj_next;
-#define MAXMOD 64
-unsigned char mod_n, mod_c[MAXMOD], mod_r[MAXMOD], mod_v[MAXMOD];
+unsigned char* lv_rows[13];
+unsigned char lv_w, lv_goal, lv_check, lv_flags, n_bur, n_gate, gate_i;
+const unsigned char *lv_obj, *obj_p, *lv_bur, *lv_gate, *lv_pal;
+unsigned char cur_map, base_map, cp_col, rider, b_type, b_dest, b_col;
+unsigned int keep_time;
+unsigned char boss_down, boss_hp, boss_flash, boss_alt, sky_pending, has_cont, cont_w, want_cont;
+unsigned int boss_home, boss_timer;
 unsigned int px;
 unsigned char on_ground, facing, anim, inv, bark_cd, pstate, ptimer;
 /* hit reaction: ouch = frames left of the knockback hop (no control, hurt frame, dizzy stars);
@@ -92,15 +101,14 @@ const unsigned char rb_y[7] = { 32, 32, 16, 16, 16, 0, 0 };
 const unsigned char rb_a[7] = { 1, 3, 3, 1, 3, 1, 3 };
 unsigned char loop_cnt;  /* debug: game loop iterations (lag check in tests) */
 
-#define MAXO 8
-#define O_VAC 1
-#define O_CROW 2
-#define O_HEDGE 3
-#define O_BONEPOP 4
-#define O_TREAT 5
-#define O_BARK 6
-#define O_DUCK 7   /* squeaky rubber duck power-up: 2nd box after the bandana, gives the bark wave */
-unsigned char o_t[MAXO], o_s[MAXO], o_tm[MAXO], o_y[MAXO], o_base[MAXO];
+#define MAXO 10
+/* 1..16 = the object types of levels.py (1..12 are enemies) */
+enum { O_PIGEON = 1, O_GULL, O_HEDGE, O_ROLY, O_KOI, O_JELLY, O_LEAP, O_SQUIRREL, O_MAGPIE, O_BURR, O_ROCKET, O_SHOT,
+       O_BOSS, O_PLAT, O_WHEEL, O_TUBE, O_BONEPOP, O_TREAT,
+       O_DUCK,    /* squeaky rubber duck power-up: 2nd box after the bandana, gives the bark wave */
+       O_BARK, O_GOLD };
+/* o_s: 0 normal, 1 squashed / napping, 2 knocked out, 3 curled roly bug, 4 rolling ball */
+unsigned char o_t[MAXO], o_s[MAXO], o_tm[MAXO], o_y[MAXO], o_base[MAXO], o_p[MAXO];
 unsigned int o_x[MAXO];
 signed char o_vx[MAXO], o_vy[MAXO];
 
@@ -179,7 +187,7 @@ void frame(void) {
     wait_frame();
     pad_old = pad; pad = pad_poll(); pad_new = pad & (pad ^ pad_old);
 }
-void ppu_off(void) { nmi_mask = 0; nmi_split = 0; wait_frame(); PPUCTRL = 0; }
+void ppu_off(void) { nmi_mask = 0; nmi_split = 0; wait_frame(); PPUCTRL = 0; chr_set(4); }
 void ppu_on(void) { t = PPUSTATUS; PPUCTRL = nmi_ctrl; nmi_mask = 0x1E; frame(); }
 void vram_adr(unsigned int a) { PPUADDR = a >> 8; PPUADDR = (unsigned char)a; }
 void clear_nt(void) {
@@ -332,11 +340,11 @@ void draw_rig(int rx, int ry, unsigned char with_barry) {
 /* while the rescue is on screen, sprite palettes 1 and 3 turn red -> pink and orange -> gold (balloons like the
    reference image); restored from the level palette afterwards. $3F17 = SP1 colour 3, $3F1F = SP3 colour 3. */
 /* SP1 colour 3: red bandana and collar, purple with the duck */
-unsigned char band_col(void) { return powered == 2 ? DUCK_BAND_COL : lv_pal_tab[cur_lv][23]; }
+unsigned char band_col(void) { return powered == 2 ? DUCK_BAND_COL : lv_pal[23]; }
 void band_pal(void) { vb_begin(0x3F17, 1); vb_byte(band_col()); }
 void rescue_pal(unsigned char on) {
     vb_begin(0x3F17, 1); vb_byte(on ? 0x25 : band_col());
-    vb_begin(0x3F1F, 1); vb_byte(on ? 0x28 : lv_pal_tab[cur_lv][31]);
+    vb_begin(0x3F1F, 1); vb_byte(on ? 0x28 : lv_pal[31]);
 }
 void confetti_burst(unsigned char x, unsigned char y, unsigned char life) {
     for (k = 0; k < MAXCF; ++k) {
@@ -375,13 +383,8 @@ void confetti_tick(void) {
 }
 
 /* ------------------------------------------------------------------ level map */
-unsigned char get_tile_q(void) {   /* q_c, q_r */
-    t = lv_rows[q_r][q_c];
-    if (t == MT_BOXB || t == MT_BOXT || t == MT_BONE) {
-        for (k = 0; k < mod_n; ++k) if (mod_c[k] == q_c && mod_r[k] == q_r) return mod_v[k];
-    }
-    return t;
-}
+/* the current map is a copy in work RAM, so bumped boxes and eaten carrots are written straight into it */
+unsigned char get_tile_q(void) { return lv_rows[q_r][q_c]; }   /* q_c, q_r */
 #define get_tile(C, R) (q_c = (C), q_r = (R), get_tile_q())
 unsigned char tile_q(void) {        /* q_px, q_py (world pixels) */
     if (q_py < 32 || q_py >= 240) return MT_SKY;
@@ -393,7 +396,7 @@ unsigned char tile_q(void) {        /* q_px, q_py (world pixels) */
 #define tile_at(X, Y) (q_px = (X), q_py = (Y), tile_q())
 void set_tile(unsigned char c, unsigned char r, unsigned char v) {
     unsigned int adr;
-    if (mod_n < MAXMOD) { mod_c[mod_n] = c; mod_r[mod_n] = r; mod_v[mod_n] = v; ++mod_n; }
+    lv_rows[r][c] = v;
     if (vbuf_len > 50) return;
     adr = ((c & 16) ? 0x2400 : 0x2000) + ((unsigned int)(r + 2) << 6) + ((c & 15) << 1);
     vb_begin(adr, 2); vb_byte(mt_tl[v]); vb_byte(mt_tr[v]);
@@ -409,7 +412,6 @@ void build_col_tiles(unsigned char col) {
     bp = lv_map + col;
     for (r = 0, j = 0; r < 13; ++r, j += 2) {
         m = *bp;
-        if (m == MT_BOXB || m == MT_BOXT || m == MT_BONE) m = get_tile(col, r);
         col_buf[j] = mt_tl[m]; col_buf[j + 1] = mt_bl[m];
         col_buf[26 + j] = mt_tr[m]; col_buf[27 + j] = mt_br[m];
         bp += lv_w;
@@ -469,7 +471,7 @@ void got_bone(void) {
 unsigned char spawn_obj(unsigned char type, unsigned int x, unsigned char yy) {
     for (k = 0; k < MAXO; ++k) {
         if (!o_t[k]) {
-            o_t[k] = type; o_x[k] = x; o_y[k] = yy; o_base[k] = yy;
+            o_t[k] = type; o_x[k] = x; o_y[k] = yy; o_base[k] = yy; o_p[k] = 0;
             o_vx[k] = -1; o_vy[k] = 0; o_s[k] = 0; o_tm[k] = 0;
             return k;
         }
@@ -477,31 +479,52 @@ unsigned char spawn_obj(unsigned char type, unsigned int x, unsigned char yy) {
     return 0xFF;
 }
 void spawn_due(void) {
-    unsigned char c = (cam_x >> 4) + 17;
-    while (lv_obj[obj_next * 3] != 255 && lv_obj[obj_next * 3] <= c) {
-        spawn_obj(lv_obj[obj_next * 3 + 2], (unsigned int)lv_obj[obj_next * 3] << 4,
-                  (lv_obj[obj_next * 3 + 1] + 2) << 4);
-        ++obj_next;
+    static unsigned char c, n, type, par;
+    c = (cam_x >> 4) + 17;
+    while (obj_p[0] != 255 && obj_p[0] <= c) {
+        type = obj_p[2]; par = obj_p[3];
+        n = spawn_obj(type, (unsigned int)obj_p[0] << 4, (obj_p[1] + 2) << 4);
+        if (n != 0xFF) {
+            o_p[n] = par;
+            if (type == O_LEAP) { o_y[n] = 232; o_base[n] = obj_p[0]; o_tm[n] = 60; }
+            else if (type == O_PLAT) { o_x[n] -= 8; o_tm[n] = 48; }
+            else if (type == O_BOSS) { boss_home = o_x[n]; boss_hp = par == 4 ? 8 : 5; boss_timer = par == 4 ? 200 : 0; }
+            else if (type == O_PIGEON) o_base[n] = 0;
+        }
+        obj_p += 4;
     }
+}
+void obj_rearm(unsigned char from_col) {
+    obj_p = lv_obj;
+    while (obj_p[0] != 255 && obj_p[0] < from_col) obj_p += 4;
+}
+/* Barry is left of object n */
+unsigned char barry_left(unsigned char n) { return ux + 4 < o_x[n]; }
+void fall_step(unsigned char n) {
+    unsigned char bottom;
+    bottom = o_y[n] + 16;
+    if (o_vy[n] >= 0 && SOLID(tile_at(o_x[n] + 8, bottom))) { o_y[n] = (bottom & 0xF0) - 16; o_vy[n] = 0; }
+    else { if (o_vy[n] < 4 && !(frame_cnt & 1)) ++o_vy[n]; o_y[n] += o_vy[n]; }
 }
 void walker(unsigned char n, unsigned char h) {
     unsigned int ex, front;
-    unsigned char bottom;
-    if (o_t[n] >= O_TREAT || (frame_cnt & 1)) o_x[n] += o_vx[n];   /* power-up items move every frame */
+    unsigned char bottom, tp;
+    tp = o_t[n];
+    if (tp == O_TREAT || tp == O_DUCK || (frame_cnt & 1)) o_x[n] += o_vx[n];   /* power-up items move every frame */
     ex = o_x[n];
     front = o_vx[n] > 0 ? ex + 15 : ex;
     if (SOLID(tile_at(front, o_y[n] + (h >> 1)))) o_vx[n] = -o_vx[n];
     bottom = o_y[n] + h;
     if (SOLID(tile_at(ex + 8, bottom))) {
         o_y[n] = (bottom & 0xF0) - h; o_vy[n] = 0;
-        if (o_t[n] == O_HEDGE && !SOLID(tile_at(o_vx[n] > 0 ? ex + 16 : ex - 1, bottom))) o_vx[n] = -o_vx[n];
+        if ((tp == O_HEDGE || tp == O_ROLY) && !SOLID(tile_at(o_vx[n] > 0 ? ex + 16 : ex - 1, bottom))) o_vx[n] = -o_vx[n];
     } else {
         if (o_vy[n] < 4) ++o_vy[n];
         o_y[n] += o_vy[n];
     }
 }
-/* walking pigeon: walks, and every couple of seconds flaps up for a short flight.
-   o_base = 0xFF while flying (O_VAC does not use o_base otherwise). */
+/* walking pigeon: walks, and (flap pigeon, param 1) every couple of seconds flaps up for a short flight.
+   o_base = 0xFF while flying. */
 void pigeon(unsigned char n) {
     unsigned char bottom;
     if (o_base[n] == 0xFF) {
@@ -517,14 +540,82 @@ void pigeon(unsigned char n) {
         return;
     }
     walker(n, 16);
-    if (o_vy[n] == 0 && ++o_tm[n] >= 90 + (n << 3)) { o_base[n] = 0xFF; o_vy[n] = -2; o_tm[n] = 0; }
+    if (o_p[n] && o_vy[n] == 0 && ++o_tm[n] >= 90 + (n << 3)) { o_base[n] = 0xFF; o_vy[n] = -2; o_tm[n] = 0; }
 }
-void kill_obj(unsigned char n) { o_s[n] = 2; o_vy[n] = -4; o_tm[n] = 0; }
-void objects_update(void) {
-    unsigned char n, m;
+/* a knocked-out enemy tumbles off the screen; leaping fish and ember pops just drop back and come again */
+void kill_obj(unsigned char n) {
+    if (o_t[n] == O_LEAP) { o_y[n] = 232; o_tm[n] = 0; o_vy[n] = 0; return; }
+    o_s[n] = 2; o_vy[n] = -4; o_tm[n] = 0;
+}
+unsigned char shoot(unsigned int x, unsigned char yy, unsigned char kind, signed char vxx, signed char vyy) {
+    unsigned char m = spawn_obj(O_SHOT, x, yy);
+    if (m != 0xFF) { o_p[m] = kind; o_vx[m] = vxx; o_vy[m] = vyy; }
+    return m;
+}
+/* the boss is done: The Big Vacuum is unplugged and naps (stage clear); Old Thunder leaves and the sky clears */
+void boss_defeat(void) {
+    unsigned char n;
+    if (boss_down) return;
+    boss_down = 1; add_score(2, 5); sfx(SFX_ONEUP);
     for (n = 0; n < MAXO; ++n) {
-        if (!o_t[n]) continue;
+        if (o_t[n] == O_SHOT || o_t[n] == O_LEAP) o_t[n] = 0;
+        if (o_t[n] == O_BOSS) { o_s[n] = (lv_flags & F_THUNDER) ? 2 : 1; o_tm[n] = 0; }
+    }
+    confetti_burst(128, 120, 90);
+    if (lv_flags & F_THUNDER) {
+        lv_pal = park_pal; sky_pending = 1;
+    } else {
+        pstate = 2; ptimer = 0; vx = 0; music_play(mus_clear_p, mus_clear_t);
+    }
+}
+void boss_update(unsigned char n) {
+    static unsigned char ph, tier, tm;
+    static unsigned int cxw;
+    if (o_s[n] == 1) { if (o_y[n] < 176) ++o_y[n]; return; }                        /* napping */
+    if (o_s[n] == 2) { o_y[n] -= 1; if (o_y[n] < 36) o_t[n] = 0; return; }           /* the storm leaves */
+    if (boss_flash) --boss_flash;
+    tier = o_p[n];
+    tm = ++o_tm[n];
+    if (tier == 4) {                                   /* Old Thunder: figure of eight and bolts; guards the bell */
+        /* boss_timer < 120: down on the bell.  Later it circles high (walk underneath).  It swoops again when
+           Barry comes near after 80 frames up, and by itself after 210. */
+        if (++boss_timer >= 330 || (boss_timer >= 200 && ux + 12 >= boss_home - 96)) boss_timer = 0;
+        if (boss_timer < 120) {
+            if (o_x[n] + 4 < boss_home + 8) o_x[n] += 4; else if (o_x[n] > boss_home + 12) o_x[n] -= 4;
+            if (o_y[n] < 176) o_y[n] += 4;
+        } else {
+            if (!(frame_cnt & 3)) ++o_base[n];
+            ph = o_base[n] & 31;
+            cxw = boss_home - 48 + ((unsigned int)crow_wave[ph] << 2);
+            if (o_x[n] + 2 < cxw) o_x[n] += 2; else if (o_x[n] > cxw + 2) o_x[n] -= 2;
+            if (o_y[n] > 80 + crow_wave[(ph << 1) & 31] + 2) o_y[n] -= 3;
+            else o_y[n] = 80 + crow_wave[(ph << 1) & 31];
+        }
+        if (tm >= 90) { o_tm[n] = 0; shoot(o_x[n] + 12, o_y[n] + 32, 2, 0, 2); }
+        return;
+    }
+    if (tier == 3 || (frame_cnt & 1)) o_x[n] += o_vx[n];
+    if (o_x[n] <= boss_home - 32) o_vx[n] = 1;
+    else if (o_x[n] >= boss_home + 8) o_vx[n] = -1;
+    if (tier && ++boss_timer >= 120) { boss_timer = 0; o_vy[n] = -5; }
+    if (o_vy[n] || o_y[n] < 176) {
+        o_y[n] += o_vy[n];
+        if (!(frame_cnt & 3)) ++o_vy[n];
+        if (o_vy[n] > 0 && o_y[n] >= 176) { o_y[n] = 176; o_vy[n] = 0; }
+    }
+    if (tier >= 2 && tm >= 150) {
+        o_tm[n] = 0; boss_alt ^= 1;
+        shoot(o_x[n] - 4, (tier == 3 && boss_alt) ? 166 : 196, 1, -1, 0);
+    }
+}
+void objects_update(void) {
+    static unsigned char n, m, tp, c, bottom;
+    static signed char dx, dy;
+    for (n = 0; n < MAXO; ++n) {
+        tp = o_t[n];
+        if (!tp) continue;
         if (o_x[n] + 48 < cam_x || o_x[n] > cam_x + 320) { o_t[n] = 0; continue; }
+        if (tp == O_BOSS) { boss_update(n); continue; }
         if (o_s[n] == 1) { if (++o_tm[n] > 30) o_t[n] = 0; continue; }
         if (o_s[n] == 2) {
             if (++o_tm[n] & 1) ++o_vy[n];
@@ -532,19 +623,124 @@ void objects_update(void) {
             if (o_y[n] >= 232 && o_vy[n] > 0) o_t[n] = 0;
             continue;
         }
-        switch (o_t[n]) {
-        case O_VAC: pigeon(n); break;
+        switch (tp) {
+        case O_PIGEON: pigeon(n); break;
         case O_HEDGE: walker(n, 16); break;
+        case O_ROLY:
+            if (o_s[n] == 0) walker(n, 16);
+            else if (o_s[n] == 3) {                    /* curled up for five seconds */
+                if ((frame_cnt & 1) && ++o_tm[n] >= 150) { o_s[n] = 0; o_vx[n] = -1; }
+                fall_step(n);
+            } else {                                   /* rolling ball */
+                if (o_tm[n]) --o_tm[n];
+                o_x[n] += o_vx[n];
+                if (SOLID(tile_at(o_vx[n] > 0 ? o_x[n] + 15 : o_x[n], o_y[n] + 8))) { o_vx[n] = -o_vx[n]; sfx(SFX_BUMP); }
+                fall_step(n);
+                if (o_x[n] + 8 < cam_x || o_x[n] > cam_x + 264) { o_t[n] = 0; break; }
+                for (m = 0; m < MAXO; ++m) {
+                    if (m != n && o_t[m] && o_t[m] <= O_BURR && o_s[m] == 0 && o_x[n] + 14 >= o_x[m] && o_x[n] <= o_x[m] + 14 &&
+                        o_y[n] + 14 >= o_y[m] && o_y[n] <= o_y[m] + 14) { kill_obj(m); add_score(3, 2); sfx(SFX_STOMP); }
+                }
+            }
+            break;
+        case O_GULL:
+            --o_x[n];
+            o_y[n] = o_base[n] - 8 + crow_wave[(o_tm[n] >> 1) & 31];
+            ++o_tm[n];
+            break;
+        case O_KOI:
+            if (frame_cnt & 1) --o_x[n];
+            o_y[n] = o_base[n] - 4 + (crow_wave[(++o_tm[n] >> 2) & 31] >> 1);
+            break;
+        case O_JELLY:                                  /* drifts down, then darts up toward Barry */
+            if (++o_tm[n] >= 90) { o_tm[n] = 0; o_vx[n] = barry_left(n) ? -1 : 1; }
+            else if (o_tm[n] < 20) { if (o_y[n] > 40) o_y[n] -= 2; if (o_tm[n] & 1) o_x[n] += o_vx[n]; }
+            else if (!(o_tm[n] & 3) && o_y[n] < 190) ++o_y[n];
+            break;
+        case O_LEAP:
+            if (o_y[n] >= 232) {
+                if (++o_tm[n] >= 90) {
+                    o_tm[n] = 0; o_vy[n] = -7; o_y[n] = 228; o_x[n] = (unsigned int)o_base[n] << 4;
+                    o_vx[n] = o_p[n] ? 0 : barry_left(n) ? -1 : 1;
+                }
+            } else {
+                if (++o_tm[n] == 3) { o_tm[n] = 0; ++o_vy[n]; }
+                o_y[n] += o_vy[n];
+                if (frame_cnt & 1) o_x[n] += o_vx[n];
+                if (o_vy[n] > 0 && o_y[n] >= 228) { o_y[n] = 232; o_tm[n] = 0; }
+            }
+            continue;
+        case O_SQUIRREL:
+            ++o_tm[n];
+            if (!(frame_cnt & 3)) o_x[n] += (o_tm[n] < 60) ? -1 : 1;
+            if (o_tm[n] == 100) { o_vy[n] = -3; o_y[n] -= 2; }
+            if (o_tm[n] >= 120) {
+                o_tm[n] = 0;
+                if (o_x[n] > cam_x && o_x[n] < cam_x + 248) shoot(o_x[n] + 4, o_y[n], 0, barry_left(n) ? -1 : 1, -4);
+            }
+            fall_step(n);
+            break;
+        case O_MAGPIE:                                 /* follows from slightly ahead and drops burrs, then leaves */
+            if (!(frame_cnt & 3) && o_p[n] < 225) ++o_p[n];
+            if (o_p[n] >= 225 || o_x[n] < cam_x + 4) { o_x[n] -= 2; o_p[n] = 225; }
+            else if (o_x[n] > ux + 52) o_x[n] -= 2;
+            else if (o_x[n] + 4 < ux + 48) o_x[n] += 2;
+            o_y[n] = 44 + (crow_wave[(frame_cnt >> 2) & 31] >> 1);
+            if (++o_tm[n] >= 180) {
+                o_tm[n] = 0;
+                for (m = 0, c = 0; m < MAXO; ++m) if (o_t[m] == O_BURR) ++c;
+                if (c < 2 && o_p[n] < 225) { m = spawn_obj(O_BURR, o_x[n], o_y[n] + 16); }
+            }
+            break;
+        case O_BURR:
+            bottom = o_y[n] + 16;
+            if (!o_p[n]) {
+                fall_step(n);
+                if (o_vy[n] == 0 && SOLID(tile_at(o_x[n] + 8, o_y[n] + 16))) { o_p[n] = 1; o_vx[n] = barry_left(n) ? -1 : 1; }
+            } else walker(n, 16);
+            break;
+        case O_ROCKET:
+            o_x[n] += o_vx[n];
+            break;
+        case O_SHOT:
+            o_x[n] += o_vx[n];
+            if (o_p[n] == 0 && !(++o_tm[n] & 3)) ++o_vy[n];
+            o_y[n] += o_vy[n];
+            if (o_y[n] >= 220 || o_y[n] < 28) o_t[n] = 0;
+            break;
+        case O_TUBE:
+            if (++o_tm[n] >= 150) {
+                o_tm[n] = 0;
+                if (o_x[n] > cam_x && o_x[n] < cam_x + 248 && (ux + 48 < o_x[n] || ux > o_x[n] + 48)) {
+                    m = spawn_obj(O_ROCKET, barry_left(n) ? o_x[n] - 16 : o_x[n] + 16, o_y[n]);
+                    if (m != 0xFF) { o_vx[m] = barry_left(n) ? -1 : 1; sfx(SFX_POP); }
+                }
+            }
+            break;
+        case O_PLAT:
+            dx = 0; dy = 0;
+            if (frame_cnt & 1) {
+                if (o_p[n]) { dy = o_vx[n]; o_y[n] += dy; }
+                else { dx = o_vx[n]; o_x[n] += dx; }
+                if (++o_tm[n] >= 96) { o_tm[n] = 0; o_vx[n] = -o_vx[n]; }
+            }
+            if (rider == n) {                          /* carry Barry */
+                if (dx) { px += (int)dx << 4; ux += dx; }
+                if (dy) { py += (int)dy << 4; y += dy; }
+            }
+            break;
+        case O_WHEEL:
+            if (++o_tm[n] >= ((o_p[n] & 4) ? 7 : 11)) { o_tm[n] = 0; o_vy[n] = (o_vy[n] + ((o_p[n] & 2) ? 31 : 1)) & 31; }
+            break;
         case O_TREAT: if (o_tm[n] < 16) { ++o_tm[n]; --o_y[n]; o_vx[n] = 1; } else walker(n, 8); break;
         case O_DUCK:                            /* rises out of the box, hops, then slides like the bandana */
             if (o_tm[n] < 16) { ++o_tm[n]; --o_y[n]; o_vx[n] = 1; if (o_tm[n] == 16) o_vy[n] = -5; }
             else if (o_vy[n] < 0) { o_y[n] += o_vy[n]; o_x[n] += o_vx[n]; if (++o_tm[n] & 1) ++o_vy[n]; }
             else walker(n, 16);   /* 16x16 duck */
             break;
-        case O_CROW:
-            --o_x[n];
-            o_y[n] = o_base[n] - 8 + crow_wave[(o_tm[n] >> 1) & 31];
-            ++o_tm[n];
+        case O_GOLD:
+            if (o_tm[n] < 16) --o_y[n];
+            if (++o_tm[n] > 48) o_t[n] = 0;
             break;
         case O_BONEPOP:
             o_y[n] -= 3; if (++o_tm[n] > 10) o_t[n] = 0; break;
@@ -552,40 +748,111 @@ void objects_update(void) {
             o_x[n] += o_vx[n];
             if (++o_tm[n] > 18) { o_t[n] = 0; break; }
             for (m = 0; m < MAXO; ++m) {
-                if (o_t[m] >= O_VAC && o_t[m] <= O_HEDGE && o_s[m] == 0 &&
-                    o_x[n] + 14 >= o_x[m] && o_x[n] <= o_x[m] + 14 &&
+                tp = o_t[m];
+                if (!tp) continue;
+                if (tp == O_BOSS) {
+                    if (!o_s[m] && !boss_flash && o_x[n] + 14 >= o_x[m] + 2 && o_x[n] <= o_x[m] + 28 &&
+                        o_y[n] + 14 >= o_y[m] && o_y[n] <= o_y[m] + 31) {
+                        o_t[n] = 0; boss_flash = 20; sfx(SFX_STOMP);
+                        if (!--boss_hp) boss_defeat();
+                        break;
+                    }
+                    continue;
+                }
+                if (tp > O_SHOT || o_s[m] == 1 || o_s[m] == 2) continue;
+                if ((tp == O_LEAP && o_p[m]) || (tp == O_SHOT && o_p[m] == 2)) continue;   /* embers and bolts: no */
+                if (o_x[n] + 14 >= o_x[m] && o_x[n] <= o_x[m] + 14 &&
                     o_y[n] + 14 >= o_y[m] + 2 && o_y[n] <= o_y[m] + 14) {
-                    kill_obj(m); o_t[n] = 0; add_score(3, 2); sfx(SFX_STOMP); break;
+                    if (tp == O_SHOT) o_t[m] = 0; else kill_obj(m);
+                    o_t[n] = 0; add_score(3, 2); sfx(SFX_STOMP); break;
                 }
             }
-            break;
+            continue;
         }
-        if (o_y[n] >= 232 && o_t[n] != O_BONEPOP && o_vy[n] >= 0) o_t[n] = 0;
+        if (o_y[n] >= 232 && o_t[n] != O_BONEPOP && o_vy[n] >= 0 && o_t[n] != O_LEAP && o_t[n] != O_PLAT && o_t[n] != O_WHEEL) o_t[n] = 0;
+    }
+}
+/* one 8x8 sprite at a signed screen x (clipped, kept below the HUD) */
+void spr_clip(int sx, unsigned char sy, unsigned char tile, unsigned char attr) {
+    if (sx < 0 || sx > 255 || sy < 28 || sy >= 232) return;
+    spr((unsigned char)sx, sy, tile, attr);
+}
+void draw_boss(int sx, unsigned char sy, const unsigned char* tl) {
+    static unsigned char r, x0;
+    if (sx >= 0 && sx <= 224 && sy >= 28 && sy < 200) {
+        x0 = (unsigned char)sx; q_y = sy;
+        for (r = 0; r < 8; r += 2) {
+            q_a = 2; q_x = x0; q_t = tl[r]; spr_q(); q_x += 8; q_t = tl[r + 1]; spr_q();
+            q_a = 0x42; q_x += 8; spr_q(); q_x += 8; q_t = tl[r]; spr_q();
+            q_y += 8;
+        }
+        return;
+    }
+    for (r = 0; r < 4; ++r) {
+        spr_clip(sx, sy + (r << 3), tl[r << 1], 2);
+        spr_clip(sx + 8, sy + (r << 3), tl[(r << 1) + 1], 2);
+        spr_clip(sx + 16, sy + (r << 3), tl[(r << 1) + 1], 0x42);
+        spr_clip(sx + 24, sy + (r << 3), tl[r << 1], 0x42);
     }
 }
 void objects_draw(void) {
-    unsigned char n, fl;
-    int sx;
+    static unsigned char n, fl, tp, m, len, ph, a, yy;
+    static signed char cx, cy;
+    static int sx, x, wy;
     for (n = 0; n < MAXO; ++n) {
-        if (!o_t[n]) continue;
+        tp = o_t[n];
+        if (!tp) continue;
         sx = (int)o_x[n] - (int)cam_x;
+        yy = o_y[n];
         fl = (o_s[n] == 2) ? 0x80 : 0;
-        switch (o_t[n]) {
-        case O_VAC:
-            if (o_s[n] == 1) draw_meta(sx, o_y[n], spr_vacsq, 2, 2 | (o_vx[n] > 0 ? 0x40 : 0));
-            else if (o_base[n] == 0xFF) draw_meta(sx, o_y[n], (frame_cnt & 4) ? spr_crow1 : spr_crow2, 2, 2 | fl | (o_vx[n] > 0 ? 0x40 : 0));
-            else draw_meta(sx, o_y[n], (frame_cnt & 8) ? spr_vac1 : spr_vac2, 2, 2 | fl | (o_vx[n] > 0 ? 0x40 : 0));
+        a = o_vx[n] > 0 ? 0x40 : 0;
+        switch (tp) {
+        case O_PIGEON:
+            if (o_s[n] == 1) draw_meta(sx, yy, spr_vacsq, 2, 2 | a);
+            else if (o_base[n] == 0xFF) draw_meta(sx, yy, (frame_cnt & 4) ? spr_crow1 : spr_crow2, 2, 2 | fl | a);
+            else draw_meta(sx, yy, (frame_cnt & 8) ? spr_vac1 : spr_vac2, 2, 2 | fl | a);
             break;
-        case O_HEDGE:
-            draw_meta(sx, o_y[n], (frame_cnt & 16) ? spr_hedge1 : spr_hedge2, 2, 3 | fl | (o_vx[n] > 0 ? 0x40 : 0));
+        case O_HEDGE: draw_meta(sx, yy, (frame_cnt & 16) ? spr_hedge1 : spr_hedge2, 2, 3 | fl | a); break;
+        case O_ROLY:
+            if (o_s[n] == 4) draw_meta(sx, yy, spr_roly2, 2, (frame_cnt & 4) ? 3 : 0xC3);
+            else if (o_s[n] == 3) draw_meta(sx, yy, spr_roly2, 2, 3);
+            else draw_meta(sx, yy, spr_roly1, 2, 3 | fl | a);
             break;
-        case O_CROW:
-            draw_meta(sx, o_y[n], (frame_cnt & 8) ? spr_crow1 : spr_crow2, 2, 2 | fl);
+        case O_GULL: draw_meta(sx, yy, (frame_cnt & 8) ? spr_crow1 : spr_crow2, 2, 2 | fl); break;
+        case O_KOI: draw_meta(sx, yy, spr_koi, 2, 3 | fl); break;
+        case O_JELLY: draw_meta(sx, yy, spr_jelly, 2, 2 | fl); break;
+        case O_LEAP:
+            if (yy < 224) draw_meta(sx, yy, o_p[n] ? spr_ember : spr_koi, 2, 3 | (o_vy[n] > 0 ? 0x80 : 0) | a);
             break;
-        case O_BONEPOP: draw_meta(sx, o_y[n] - 8, spr_bone_it, 2, 3); break;   /* carrot 16x16, SP3 orange */
-        case O_TREAT: draw_meta(sx, o_y[n], spr_treat_it, 1, 1); break;
-        case O_DUCK: draw_meta(sx, o_y[n], spr_duck_it, 2, 3 | (o_vx[n] < 0 ? 0x40 : 0)); break;
-        case O_BARK: draw_meta(sx, o_y[n], spr_bark_spr, 2, 1 | (o_vx[n] < 0 ? 0x40 : 0)); break;
+        case O_SQUIRREL: draw_meta(sx, yy, spr_squirrel, 2, 3 | fl | (barry_left(n) ? 0 : 0x40)); break;
+        case O_MAGPIE: draw_meta(sx, yy, spr_magpie, 2, 2 | fl); break;
+        case O_BURR: draw_meta(sx, yy, spr_burr, 2, 2 | fl | ((frame_cnt & 16) ? 0x40 : 0)); break;
+        case O_ROCKET: draw_meta(sx, yy, spr_rocket, 2, 3 | fl | a); break;
+        case O_SHOT:
+            spr_clip(sx, yy, o_p[n] == 0 ? ACORN_TILE : o_p[n] == 1 ? DUST_TILE : BOLT_TILE, o_p[n] == 1 ? 2 : 3);
+            break;
+        case O_BOSS:
+            if (!(boss_flash & 4)) draw_boss(sx, yy, o_p[n] == 4 ? spr_boss_c : spr_boss_v);
+            if (o_s[n] == 1) spr_clip(sx + 26 + ((frame_cnt >> 4) & 3), yy - 4 - ((frame_cnt >> 3) & 7), 'Z', 2);
+            break;
+        case O_PLAT:
+            spr_clip(sx, yy, spr_plat[0], 3); spr_clip(sx + 8, yy, spr_plat[1], 3);
+            spr_clip(sx + 16, yy, spr_plat[1], 3); spr_clip(sx + 24, yy, spr_plat[0], 0x43);
+            break;
+        case O_WHEEL:
+            len = (o_p[n] & 1) ? 5 : 4; ph = o_vy[n];
+            cx = (signed char)crow_wave[(ph + 8) & 31] - 8; cy = (signed char)crow_wave[ph] - 8;
+            x = sx + 4; wy = yy + 4;
+            for (m = 0; m < len; ++m) {
+                x += cx; wy += cy;
+                if (wy >= 0 && wy < 240) spr_clip(x, (unsigned char)wy, SPARK_TILE, (frame_cnt & 4) ? 3 : 0x43);
+            }
+            break;
+        case O_BONEPOP: draw_meta(sx, yy - 8, spr_bone_it, 2, 3); break;   /* carrot 16x16, SP3 orange */
+        case O_GOLD: draw_meta(sx, yy - 8, spr_bone_it, 2, (frame_cnt & 4) ? 3 : 1); break;
+        case O_TREAT: draw_meta(sx, yy, spr_treat_it, 1, 1); break;
+        case O_DUCK: draw_meta(sx, yy, spr_duck_it, 2, 3 | (o_vx[n] < 0 ? 0x40 : 0)); break;
+        case O_BARK: draw_meta(sx, yy, spr_bark_spr, 2, 1 | (o_vx[n] < 0 ? 0x40 : 0)); break;
         }
     }
 }
@@ -617,10 +884,14 @@ void check_bone(unsigned int x, unsigned int yy) {
 }
 void bump(unsigned char col, unsigned char row, unsigned char tt) {
     unsigned char n;
-    if (tt == MT_BOXB) {
+    if (tt == MT_BOXB || tt == MT_HIDDEN) {
         set_tile(col, row, MT_USED);
         spawn_obj(O_BONEPOP, (unsigned int)col << 4, (row + 1) << 4);
         got_bone();
+    } else if (tt == MT_HIDGOLD) {                 /* golden carrot: an extra life */
+        set_tile(col, row, MT_USED);
+        spawn_obj(O_GOLD, (unsigned int)col << 4, (row + 2) << 4);
+        ++lives; sfx(SFX_ONEUP);
     } else if (tt == MT_BOXT) {
         set_tile(col, row, MT_USED);
         spawn_obj(powered ? O_DUCK : O_TREAT, (unsigned int)col << 4, ((row + 2) << 4));   /* like Mario: 2nd power-up */
@@ -628,14 +899,33 @@ void bump(unsigned char col, unsigned char row, unsigned char tt) {
     } else sfx(SFX_BUMP);
     /* knock out enemies standing on the bumped block */
     for (n = 0; n < MAXO; ++n) {
-        if (o_t[n] >= O_VAC && o_t[n] <= O_HEDGE && o_s[n] == 0 &&
+        if (o_t[n] && o_t[n] <= O_BURR && o_s[n] == 0 &&
             (o_x[n] + 8) >> 4 == col && o_y[n] + 16 == (row + 2) << 4) { kill_obj(n); add_score(3, 1); }
     }
 }
+unsigned char is_hidden(unsigned char tt) { return tt == MT_HIDDEN || tt == MT_HIDGOLD; }
+/* standing on a burrow mound and pressing DOWN */
+void try_burrow(void) {
+    unsigned char c, n;
+    const unsigned char* b;
+    if (tile_at(ux + 12, y + 16) == MT_BURROW) c = (ux + 12) >> 4;
+    else if (tile_at(ux + 6, y + 16) == MT_BURROW) c = (ux + 6) >> 4;
+    else if (tile_at(ux + 17, y + 16) == MT_BURROW) c = (ux + 17) >> 4;
+    else return;
+    for (n = 0, b = lv_bur; n < n_bur; ++n, b += 4) {
+        if (b[0] == c) {
+            b_type = b[1]; b_dest = b[2]; b_col = b[3];
+            pstate = 5; ptimer = 0; vx = 0; vy = 0; sfx(SFX_FALL);
+            return;
+        }
+    }
+}
 void player_update(void) {
-    unsigned char maxv, t1, col, row;
-    unsigned int cx;
-    maxv = (pad & PAD_B) ? 30 : 18;
+    static unsigned char maxv, t1, t2, col, row, n, swim;
+    static unsigned int cx, ox;
+    static int feet;
+    swim = lv_flags & F_SWIM;
+    maxv = swim ? 14 : (pad & PAD_B) ? 30 : 18;
     if (pad & PAD_LEFT) { facing = 1; if (vx > -(signed char)maxv) vx -= (vx > 0) ? 4 : 2; }
     else if (pad & PAD_RIGHT) { facing = 0; if (vx < (signed char)maxv) vx += (vx < 0) ? 4 : 2; }
     else if (on_ground) {
@@ -644,11 +934,16 @@ void player_update(void) {
     }
     if (vx > (signed char)maxv) --vx;
     if (vx < -(signed char)maxv) ++vx;
-    if ((pad_new & PAD_A) && on_ground) {
-        vy = (vx > 22 || vx < -22) ? -84 : -76; on_ground = 0; sfx(SFX_JUMP);
+    if (swim) {                                   /* doggy paddle: every A press is a stroke upward */
+        if (pad_new & PAD_A) { vy = -28; on_ground = 0; sfx(SFX_JUMP); }
+        if (++vy > 16) vy = 16;
+    } else {
+        if ((pad_new & PAD_A) && on_ground) {
+            vy = (vx > 22 || vx < -22) ? -84 : -76; on_ground = 0; sfx(SFX_JUMP);
+        }
+        if (vy < 0 && (pad & PAD_A)) vy += 3; else vy += 6;
+        if (vy > 64) vy = 64;
     }
-    if (vy < 0 && (pad & PAD_A)) vy += 3; else vy += 6;
-    if (vy > 64) vy = 64;
     if (bark_cd) --bark_cd;
     if ((pad_new & PAD_B) && !bark_cd && powered == 2) {   /* bark wave only with the duck */
         k = spawn_obj(O_BARK, facing ? (px >> 4) - 10 : (px >> 4) + 18, (py >> 4));
@@ -673,51 +968,119 @@ void player_update(void) {
     }
     /* vertical */
     py += vy;
-    if (py < 0) { py = 0; vy = 0; }
+    if (py < (swim ? (32 << 4) : 0)) { py = swim ? (32 << 4) : 0; vy = 0; }
     y = py >> 4;
+    rider = 0xFF;
     if (vy >= 0) {
         if (SOLID(tile_at(ux + 6, y + 16)) || SOLID(tile_at(ux + 17, y + 16))) {
             y = ((y + 16) & 0xFFF0) - 16; py = y << 4; vy = 0; on_ground = 1;
-        } else on_ground = 0;
+        } else {
+            on_ground = 0;
+            feet = y + 16;                         /* floating platforms: solid from above only */
+            for (n = 0; n < MAXO; ++n) {
+                if (o_t[n] != O_PLAT) continue;
+                ox = o_x[n];
+                if (ux + 17 >= ox && ux + 6 <= ox + 31 && feet >= (int)o_y[n] - 1 && feet <= (int)o_y[n] + 6) {
+                    y = (int)o_y[n] - 16; py = y << 4; vy = 0; on_ground = 1; rider = n; break;
+                }
+            }
+        }
     } else {
         t1 = tile_at(ux + 7, y + 2);
-        if (SOLID(t1) || SOLID(tile_at(ux + 16, y + 2))) {
+        t2 = tile_at(ux + 16, y + 2);
+        if (SOLID(t1) || SOLID(t2) || is_hidden(t1) || is_hidden(t2)) {
             cx = ux + 12;
             row = ((y + 2) >> 4) - 2;
             col = cx >> 4;
             t = get_tile(col, row);
-            if (!SOLID(t)) { col = SOLID(t1) ? (ux + 7) >> 4 : (ux + 16) >> 4; t = get_tile(col, row); }
+            if (!SOLID(t) && !is_hidden(t)) {
+                col = (SOLID(t1) || is_hidden(t1)) ? (ux + 7) >> 4 : (ux + 16) >> 4; t = get_tile(col, row);
+            }
             bump(col, row, t);
             y = (((y + 2) | 15) + 1) - 2; py = y << 4; vy = 0;
         }
     }
-    /* bones in the air */
+    /* carrots in the air */
     check_bone(ux + 8, y + 6); check_bone(ux + 16, y + 6); check_bone(ux + 12, y + 13);
     if (on_ground && vx) { if (++anim > 40) anim = 0; } else anim = 0;
-    if (y >= 196 && !on_ground && vy > 0 && !falling) { falling = 1; ouch = 0; sfx(SFX_FALL); }   /* below the ground line: in a pit */
-    if (y >= 236) { rescue(); return; }   /* fell into a pit (seen falling a little longer): the balloons catch him */
-    if ((ux >> 4) >= lv_check && start_col < lv_check) start_col = lv_check;
-    if (ux + 12 >= ((unsigned int)lv_goal << 4) + 12 && on_ground) {
-        pstate = 2; ptimer = 0; vx = 0; music_play(mus_clear_p, mus_clear_t);
+    if (on_ground) falling = 0;
+    /* embers: a powered Barry bounces out, a plain one is picked up by the balloons */
+    if (tile_at(ux + 8, y + 12) == MT_EMBER || tile_at(ux + 15, y + 12) == MT_EMBER) {
+        if (powered || inv) {
+            if (!inv) { --powered; inv = 100; band_pal(); sfx(SFX_YELP); }
+            vy = -76; on_ground = 0; falling = 0;
+        } else { sfx(SFX_YELP); rescue(); return; }
     }
+    if (on_ground && (tile_at(ux + 6, y + 16) == MT_THORN || tile_at(ux + 17, y + 16) == MT_THORN)) hurt(facing ? 0 : 1);
+    if (!swim && y >= 200 && !on_ground && vy > 0 && !falling) { falling = 1; ouch = 0; sfx(SFX_FALL); }   /* in a pit */
+    if (y >= 236) { rescue(); return; }   /* fell into a pit (seen falling a little longer): the balloons catch him */
+    t = tile_at(ux + 12, y + 10);
+    if (t == MT_PLUG || t == MT_BELL) {
+        if (t == MT_BELL) set_tile((ux + 12) >> 4, ((y + 10) >> 4) - 2, MT_SKY);
+        boss_defeat();
+        if (pstate) return;
+    }
+    if (cur_map == base_map && lv_check != 255 && (ux >> 4) >= lv_check && cp_col < lv_check) cp_col = lv_check;
+    if (lv_goal != 255 && (!(lv_flags & F_THUNDER) || boss_down) &&
+        ux + 12 >= ((unsigned int)lv_goal << 4) + 12 && on_ground) {
+        pstate = 2; ptimer = 0; vx = 0; music_play(mus_clear_p, mus_clear_t);
+        return;
+    }
+    if (on_ground && (pad_new & PAD_DOWN) && !ouch) try_burrow();
+}
+/* loop mazes: at a gate column the lane Barry is in must be the right one, else the last 32 columns repeat */
+void gate_check(void) {
+    unsigned char lane, n;
+    int row;
+    if (gate_i >= n_gate || ux + 12 < ((unsigned int)lv_gate[gate_i << 1] << 4)) return;
+    row = ((y + 8) >> 4) - 2;
+    lane = row <= 4 ? 2 : row <= 8 ? 1 : 0;
+    if (lane == lv_gate[(gate_i << 1) + 1]) { ++gate_i; sfx(SFX_ONEUP); return; }
+    sfx(SFX_BUMP);
+    px -= 512 << 4; ux -= 512; cam_x -= 512; next_col -= 32; build_half = 0; rider = 0xFF;
+    for (n = 0; n < MAXO; ++n) o_t[n] = 0;
+    obj_rearm((unsigned char)(cam_x >> 4) + 12);
 }
 void collide_objects(void) {
-    unsigned char n, pt, pb;
-    unsigned int pl, pr;
+    static unsigned char n, pt, pb, tp, m, len, ph, size, stomp;
+    static signed char cx, cy;
+    static unsigned int pl, pr;
+    static int sx, wy;
     pl = ux + 4; pr = ux + 19; pt = y + 2; pb = y + 15;
     for (n = 0; n < MAXO; ++n) {
-        if (!o_t[n] || o_s[n]) continue;
-        if (o_t[n] <= O_HEDGE) {
-            if (pr >= o_x[n] + 2 && pl <= o_x[n] + 13 && pb >= o_y[n] + 5 && pt <= o_y[n] + 15) {
-                if (o_t[n] != O_HEDGE && vy > 0 && pb < o_y[n] + 12) {
-                    if (o_t[n] == O_VAC && o_base[n] != 0xFF) { o_s[n] = 1; o_tm[n] = 0; } else kill_obj(n);
-                    vy = (pad & PAD_A) ? -72 : -48;
-                    add_score(3, 1); sfx(SFX_STOMP);
-                } else hurt(o_x[n] + 8 > ux + 12);
+        tp = o_t[n];
+        if (!tp || o_s[n] == 1 || o_s[n] == 2) continue;
+        if (tp <= O_SHOT) {
+            size = tp == O_SHOT ? 7 : 15;
+            if (!(pr >= o_x[n] + 2 && pl <= o_x[n] + size - 2 && pb >= o_y[n] + (size >> 2) + 1 && pt <= o_y[n] + size)) continue;
+            stomp = vy > 0 && pb < o_y[n] + 12 && !(lv_flags & F_SWIM);
+            if (tp == O_ROLY) {
+                if (o_s[n] == 3) {                         /* kick the curled ball away */
+                    o_s[n] = 4; o_vx[n] = (o_x[n] + 8 > ux + 12) ? 2 : -2; o_tm[n] = 24; sfx(SFX_BUMP);
+                    if (stomp) vy = -48;
+                } else if (stomp) {                        /* curl up / stop a rolling ball */
+                    o_s[n] = 3; o_tm[n] = 0; vy = (pad & PAD_A) ? -72 : -48; add_score(3, 1); sfx(SFX_STOMP);
+                } else if (o_s[n] == 0 || !o_tm[n]) hurt(o_x[n] + 8 > ux + 12);
+            } else if (stomp && tp != O_HEDGE && tp != O_KOI && tp != O_JELLY && tp != O_BURR && tp != O_SHOT &&
+                       !(tp == O_LEAP && o_p[n])) {
+                if (tp == O_PIGEON && o_base[n] != 0xFF) { o_s[n] = 1; o_tm[n] = 0; } else kill_obj(n);
+                vy = (pad & PAD_A) ? -72 : -48;
+                add_score(3, 1); sfx(SFX_STOMP);
+            } else hurt(o_x[n] + 8 > ux + 12);
+        } else if (tp == O_BOSS) {
+            if (!o_s[n] && pr >= o_x[n] + 4 && pl <= o_x[n] + 27 && pb >= o_y[n] + 6 && pt <= o_y[n] + 31)
+                hurt(o_x[n] + 16 > ux + 12);
+        } else if (tp == O_WHEEL) {
+            len = (o_p[n] & 1) ? 5 : 4; ph = o_vy[n];
+            cx = (signed char)crow_wave[(ph + 8) & 31] - 8; cy = (signed char)crow_wave[ph] - 8;
+            sx = (int)o_x[n] + 5; wy = (int)o_y[n] + 5;
+            for (m = 0; m < len; ++m) {
+                sx += cx; wy += cy;
+                if ((int)pr >= sx && (int)pl <= sx + 5 && pb >= wy && pt <= wy + 5) { hurt(sx + 3 > (int)ux + 12); break; }
             }
-        } else if (o_t[n] == O_TREAT || o_t[n] == O_DUCK) {
-            if (pr >= o_x[n] && pl <= o_x[n] + 15 && pb >= o_y[n] && pt <= o_y[n] + (o_t[n] == O_DUCK ? 15 : 7)) {
-                if (o_t[n] == O_DUCK) { powered = 2; band_pal(); } else if (!powered) powered = 1;
+        } else if (tp == O_TREAT || tp == O_DUCK) {
+            if (pr >= o_x[n] && pl <= o_x[n] + 15 && pb >= o_y[n] && pt <= o_y[n] + (tp == O_DUCK ? 15 : 7)) {
+                if (tp == O_DUCK) { powered = 2; band_pal(); } else if (!powered) powered = 1;
                 o_t[n] = 0; add_score(2, 1); sfx(SFX_ONEUP);
             }
         }
@@ -725,19 +1088,23 @@ void collide_objects(void) {
 }
 void draw_player(void) {
     int sx;
-    unsigned char f;
-    if (pstate == 2 && ptimer > 0) return;           /* he went into his house */
-    if (pstate >= 3) return;                          /* in the rescue basket (drawn by draw_rig) */
+    unsigned char f, sy;
+    if (pstate == 2 && ptimer > 0 && lv_goal != 255) return;           /* he went into his house */
+    if (pstate == 3 || pstate == 4) return;           /* in the rescue basket (drawn by draw_rig) */
+    if (pstate == 5 && ptimer > 20) return;
     if (py < 0 || (py >> 4) >= 240) return;
     if (inv && (frame_cnt & 2)) return;
     sx = (int)(px >> 4) - (int)cam_x;
-    if (!on_ground) f = 3;
+    sy = py >> 4;
+    if (!on_ground) f = (lv_flags & F_SWIM) ? ((frame_cnt & 8) ? 3 : 1) : 3;
     else if (vx) f = anim < 10 ? 1 : anim < 20 ? 0 : anim < 30 ? 2 : 0;
     else f = 0;
     if (pstate == 0 && bark_cd > 12) f = 4;          /* bark frame for the first 12 frames after B */
     if (ouch || falling) f = 5;                       /* hurt: ear up, eyes squeezed, yelping */
-    if (ouch || dazed) draw_stars(sx, py >> 4);
-    draw_barry_at(sx, py >> 4, f, facing, powered);
+    if (ouch || dazed) draw_stars(sx, sy);
+    if (pstate == 5) sy += ptimer >> 1;
+    draw_barry_at(sx, sy, f, facing, powered);
+    if ((lv_flags & F_SWIM) && (frame_cnt & 32) && sy > 56) spr_clip(sx + (facing ? 0 : 20), sy - ((frame_cnt & 31) >> 1), BUBBLE_TILE, 2);
 }
 
 /* ------------------------------------------------------------------ screens */
@@ -745,33 +1112,41 @@ void draw_hud_static(void) {
     unsigned char c;
     put_str(0x2023, "BARRY"); put_str(0x202B, "CARROT"); put_str(0x2032, "WORLD"); put_str(0x203A, "TIME");
     vram_adr(0x204B); PPUDATA = HUDBONE_TILE; PPUDATA = 'x';
-    vram_adr(0x2053); PPUDATA = '1'; PPUDATA = '-'; PPUDATA = '1' + cur_lv;
+    vram_adr(0x2053); PPUDATA = '1' + (cur_lv >> 2); PPUDATA = '-'; PPUDATA = '1' + (cur_lv & 3);
     vram_adr(0x2060 + 30); PPUDATA = HUDDOT_TILE;
     vram_adr(0x23C0); for (c = 0; c < 8; ++c) PPUDATA = (c == 2) ? 0x15 : 0x55;   /* carrot icon (col 11, row 2) uses pal 0 */
 }
 void load_level(void) {
     unsigned char c, cam_col;
-    const unsigned char* map;
-    ppu_off();
+    const unsigned char* p;
+    ppu_off();                       /* NMI off: map_copy swaps the program bank that holds the NMI handler */
     nmi_ctrl = 0x88;
-    lv_w = lv_w_tab[cur_lv]; lv_goal = lv_goal_tab[cur_lv]; lv_check = lv_check_tab[cur_lv];
-    map = lv_map_tab[cur_lv]; lv_map = map; build_half = 0;
-    for (c = 0; c < 13; ++c) lv_rows[c] = map + (unsigned int)c * lv_w;
-    lv_obj = lv_obj_tab[cur_lv];
-    mod_n = 0; vbuf_len = 0; col_pending = 0;
+    mc_pages = map_pages[cur_map];
+    map_copy(map_page[cur_map]);
+    lv_w = WRAM[0]; timer = (unsigned int)WRAM[2] * 10; lv_flags = WRAM[3];
+    lv_goal = WRAM[4]; lv_check = WRAM[5]; n_bur = WRAM[6]; n_gate = WRAM[7];
+    lv_bur = WRAM + 64; lv_gate = lv_bur + (n_bur << 2); lv_obj = lv_gate + (n_gate << 1);
+    for (p = lv_obj; p[0] != 255; p += 4) ;
+    lv_map = WRAM + (p[1] | ((unsigned int)p[2] << 8));
+    for (c = 0; c < 13; ++c) lv_rows[c] = (unsigned char*)lv_map + (unsigned int)c * lv_w;
+    lv_pal = WRAM + 8;
+    if (keep_time) { timer = keep_time; keep_time = 0; }
+    vbuf_len = 0; col_pending = 0; build_half = 0;
     for (c = 0; c < MAXO; ++c) o_t[c] = 0;
     cam_col = start_col;
+    if (cam_col > lv_w - 16) cam_col = lv_w - 16;
     cam_x = (unsigned int)cam_col << 4;
-    px = (cam_x + 40) << 4; py = 192 << 4; vx = 0; vy = 0;
+    px = (cam_x + 40) << 4; py = 192 << 4; vx = 0; vy = 0; ux = cam_x + 40; y = 192;
     facing = 0; inv = 0; bark_cd = 0; pstate = 0; ptimer = 0; on_ground = 1; anim = 0; ouch = 0; dazed = 0; falling = 0;
-    timer = 300; time_tick = 0; hud_dirty = 7;
-    obj_next = 0;
-    while (lv_obj[obj_next * 3] != 255 && lv_obj[obj_next * 3] < cam_col + 12) ++obj_next;
-    load_pal(lv_pal_tab[cur_lv]);
+    rider = 0xFF; boss_down = 0; boss_flash = 0; boss_timer = 0; sky_pending = 0;
+    for (gate_i = 0; gate_i < n_gate && lv_gate[gate_i << 1] <= cam_col; ++gate_i) ;
+    time_tick = 0; hud_dirty = 7;
+    obj_rearm(cam_col);
+    load_pal(lv_pal);
     vram_adr(0x3F17); PPUDATA = band_col();
     clear_nt();
     draw_hud_static();
-    for (c = 0; c < 17; ++c) { build_col(cam_col + c); write_col_direct(); }
+    for (c = 0; c < 17; ++c) if (cam_col + c < lv_w) { build_col(cam_col + c); write_col_direct(); }
     next_col = cam_col + 17;
     hide_sprites();
     OAM[0] = 23; OAM[1] = SPR0_TILE; OAM[2] = 0x20; OAM[3] = 240;
@@ -799,13 +1174,14 @@ void pause_loop(void) {
     do { frame(); } while (!(pad_new & PAD_START));
     mus_paused = 0;
 }
-/* returns 1 = stage cleared, 2 = rescued by the balloons (costs a life; restart at the checkpoint).
-   arrive = 1: the balloons lower Barry to his start position first. */
+/* returns 1 = stage cleared, 2 = rescued by the balloons (costs a life; restart at the checkpoint), 3 = burrow.
+   arrive = 1: the balloons lower Barry to his start position first; 2: he pops out of a burrow. */
 unsigned char play_level(unsigned char arrive) {
     load_level();
     music_play(mus_main_p, mus_main_t);
     for (k = 0; k < MAXCF; ++k) cf_t[k] = 0;
-    if (arrive) { rescue_pal(1); pstate = 4; rig_phase = 0; rig_x = (int)(px >> 4) - (int)cam_x; rig_y = -24; }
+    if (arrive == 1) { rescue_pal(1); pstate = 4; rig_phase = 0; rig_x = (int)(px >> 4) - (int)cam_x; rig_y = -24; }
+    else if (arrive == 2) inv = 90;
     while (1) {
         if ((pad_new & PAD_START) && pstate == 0) pause_loop();
         if (pstate == 0) {
@@ -816,10 +1192,11 @@ unsigned char play_level(unsigned char arrive) {
                 else if (on_ground) { ouch = 0; if (dazed) rescue(); }
             }
             if (pstate == 0) {
+                gate_check();
                 camera_update();
                 spawn_due();
                 objects_update();
-                if (!ouch && !dazed) collide_objects();
+                if (pstate == 0 && !ouch && !dazed) collide_objects();
                 if (++time_tick >= 24) {
                     time_tick = 0;
                     if (timer) { --timer; hud_dirty |= 4; }
@@ -848,8 +1225,11 @@ unsigned char play_level(unsigned char arrive) {
                 rig_y -= 4;
                 if (rig_y < -4) { pstate = 0; inv = 60; on_ground = 1; rescue_pal(0); }
             }
+        } else if (pstate == 5) {                      /* down the burrow */
+            if (++ptimer > 32) return 3;
         } else {
             ++ptimer;
+            for (k = 0; k < MAXO; ++k) if (o_t[k] == O_BOSS) boss_update(k);
             if (ptimer > 60) {
                 if (timer) {
                     k = timer > 3 ? 3 : timer; timer -= k;
@@ -866,12 +1246,15 @@ unsigned char play_level(unsigned char arrive) {
             if (dazed) draw_stars(rig_x, py >> 4);
             draw_barry_at(rig_x, py >> 4, dazed ? 5 : 0, facing, powered);
         }
-        if (pstate >= 3) draw_rig(rig_x + (crow_wave[(frame_cnt >> 1) & 31] >> 2) - 2, rig_y,
+        if (pstate == 3 || pstate == 4) draw_rig(rig_x + (crow_wave[(frame_cnt >> 1) & 31] >> 2) - 2, rig_y,
                                   !((pstate == 4 && rig_phase) || (pstate == 3 && rig_phase == 3)));
         objects_draw();
         confetti_tick();
         finish_oam();
-        hud_update();
+        if (sky_pending && !vbuf_len) {              /* the storm is over: park colours */
+            vb_begin(0x3F00, 16); for (k = 0; k < 16; ++k) vb_byte(lv_pal[k]);
+            sky_pending = 0;
+        } else hud_update();
         scroll_lo = cam_x & 0xFF; scroll_hi = (cam_x >> 8) & 1; ++loop_cnt;
         frame();
     }
@@ -884,15 +1267,16 @@ void center_str(unsigned char row, const char* s) {
 void card(void) {
     ppu_off();
     nmi_ctrl = 0x88;
+    mc_pages = 1; map_copy(map_page[cur_map]);      /* for the stage name */
     load_pal(card_pal);
     if (powered == 2) { vram_adr(0x3F17); PPUDATA = DUCK_BAND_COL; }
     clear_nt(); hide_sprites();
-    vram_adr(0x2000 + (9 << 5) + 12);
-    put_str(0x2000 + (9 << 5) + 12, "WORLD 1-");
-    PPUDATA = '1' + cur_lv;
-    center_str(11, lv_name_tab[cur_lv]);
+    put_str(0x2000 + (9 << 5) + 11, "WORLD ");
+    PPUDATA = '1' + (cur_lv >> 2); PPUDATA = '-'; PPUDATA = '1' + (cur_lv & 3);
+    center_str(11, (const char*)WRAM + 40);
     vram_adr(0x2000 + (16 << 5) + 16); PPUDATA = 'x'; PPUDATA = ' ';
-    if (lives >= 10) PPUDATA = '0' + lives / 10;
+    if (lives >= 100) PPUDATA = '0' + lives / 100;
+    if (lives >= 10) PPUDATA = '0' + (lives / 10) % 10;
     PPUDATA = '0' + lives % 10;
     if (cur_lv == 0 && start_col == 0) center_str(22, "HELP BARRY WALK HOME!");
     oam_i = 4; draw_barry_at(104, 124, 0, 0, powered); finish_oam();
@@ -918,19 +1302,31 @@ void portrait_screen(unsigned char top) {
         }
     }
 }
+/* after a game over the title also offers to continue at the world reached (SELECT switches) */
+void menu_marks(void) {
+    vb_begin(0x2000 + (19 << 5) + 6, 1); vb_byte(want_cont ? '-' : ' ');
+    vb_begin(0x2000 + (20 << 5) + 6, 1); vb_byte(want_cont ? ' ' : '-');
+}
 void title(void) {
     unsigned char blink = 0;
     ppu_off();
+    chr_set(8);
     nmi_ctrl = 0x98;
     load_pal(title_pal); clear_nt(); hide_sprites();
     center_str(2, "BARRY'S BIG WALK");
     portrait_screen(6);
     center_str(18, "PUSH START");
-    center_str(21, "A  JUMP");
-    center_str(22, "B  RUN / DUCK: BARK");
+    center_str(22, "A  JUMP");
+    center_str(23, "B  RUN / DUCK: BARK");
     center_str(25, "STARRING BARRY");
     center_str(26, "THE JACK RUSSELL TERRIER");
-    if (cheat) center_str(19, "CHEAT ON");
+    want_cont = has_cont;
+    if (has_cont) {
+        put_str(0x2000 + (19 << 5) + 8, "CONTINUE WORLD "); PPUDATA = '1' + cont_w;
+        put_str(0x2000 + (20 << 5) + 8, "NEW GAME");
+        vram_adr(0x2000 + (19 << 5) + 6); PPUDATA = '-';
+    }
+    if (cheat) center_str(24, "CHEAT ON");
     scroll_lo = 0; scroll_hi = 0;
     ppu_on();
     music_play(mus_main_p, mus_main_t);
@@ -938,13 +1334,14 @@ void title(void) {
     while (1) {
         frame();
         if (pad_new & PAD_START) break;
+        if (has_cont && (pad_new & PAD_SELECT)) { want_cont ^= 1; menu_marks(); sfx(SFX_TICK); continue; }
         if (pad_new && !cheat) {                 /* cheat code: a wrong button restarts the sequence */
             if (pad_new == cheat_seq[cheat_i]) ++cheat_i;
             else if (pad_new == PAD_UP) { if (cheat_i != 2) cheat_i = 1; }   /* UP UP UP still counts as UP UP */
             else cheat_i = 0;
             if (cheat_i == CHEAT_LEN) {
                 cheat = 1; sfx(SFX_CHEAT);
-                vb_begin(0x2000 + (19 << 5) + 12, 8); for (k = 0; k < 8; ++k) vb_byte("CHEAT ON"[k]);
+                vb_begin(0x2000 + (24 << 5) + 12, 8); for (k = 0; k < 8; ++k) vb_byte("CHEAT ON"[k]);
             }
         }
         if (++blink == 32) { blink = 0; vb_begin(0x2000 + (18 << 5) + 11, 10); for (k = 0; k < 10; ++k) vb_byte(' '); }
@@ -968,6 +1365,7 @@ void game_over(void) {
 }
 void ending(void) {
     ppu_off();
+    chr_set(8);
     nmi_ctrl = 0x98;
     load_pal(title_pal); clear_nt(); hide_sprites();
     center_str(2, "BARRY MADE IT HOME!");
@@ -984,27 +1382,38 @@ void ending(void) {
     do { frame(); } while (!(pad_new & PAD_START));
 }
 
+void new_stage(void) { base_map = cur_lv; cur_map = cur_lv; cp_col = 0; start_col = 0; keep_time = 0; }
 void main(void) {
-    unsigned char r;
+    unsigned char r, back_col;
     nmi_ctrl = 0x88;
     apu_init();
     PPUCTRL = 0x88;
     while (1) {
         title();
-        lives = 3; cur_lv = 0; bones = 0; powered = cheat ? 2 : 0; start_col = 0;
+        lives = 3; cur_lv = want_cont ? (cont_w << 2) : 0; bones = 0; powered = cheat ? 2 : 0;
         for (k = 0; k < 6; ++k) score[k] = 0;
+        new_stage();
+        card();
+        r = play_level(0);
         while (1) {
-            card();
-            r = play_level(0);
-            /* rescued by the balloons: costs a life; show the card (new count), then back to the checkpoint */
-            while (r == 2 && --lives) { music_stop(); if (cheat) powered = 2; card(); r = play_level(1); }
             music_stop();
-            if (r == 1) {
-                ++cur_lv; start_col = 0;
-                if (cur_lv == 3) { ending(); break; }
-            } else {                         /* out of lives: back to the title, start over */
-                powered = 0;
-                game_over(); break;
+            if (r == 3) {                           /* burrows: bonus room, warp, or the next part of 8-4 */
+                if (b_type == B_ROOM) { back_col = b_col; keep_time = timer; cur_map = b_dest; start_col = 0; r = play_level(0); }
+                else if (b_type == B_EXIT) { keep_time = timer; cur_map = base_map; start_col = back_col; r = play_level(2); }
+                else if (b_type == B_WARP) { cur_lv = (b_dest - 1) << 2; new_stage(); card(); r = play_level(0); }
+                else {                              /* B_MAP: dest 0 = the same map, further on; B_RETRY: back */
+                    keep_time = timer;
+                    if (b_type == B_MAP && b_dest) { base_map = b_dest; cur_map = b_dest; cp_col = 0; }
+                    start_col = b_col; r = play_level(2);
+                }
+            } else if (r == 2) {                    /* rescued: costs a life, back to the checkpoint */
+                if (!--lives) { has_cont = 1; cont_w = cur_lv >> 2; powered = 0; game_over(); break; }
+                if (cheat) powered = 2;
+                cur_map = base_map; start_col = cp_col; keep_time = 0;
+                card(); r = play_level(1);
+            } else {                                /* stage cleared */
+                if (++cur_lv == 32) { has_cont = 0; ending(); break; }
+                new_stage(); card(); r = play_level(0);
             }
         }
     }

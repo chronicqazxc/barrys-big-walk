@@ -6,7 +6,7 @@
 .export _nmi_wait, _nmi_ctrl, _nmi_mask, _nmi_split, _scroll_lo, _scroll_hi, _frame_cnt
 .export _col_pending, _col_addr_hi, _col_addr_lo, _col_buf, _attr_buf, _attr_addr_hi, _attr_addr_lo
 .export _vbuf, _vbuf_len
-.export _wait_frame, _pad_poll
+.export _wait_frame, _pad_poll, _map_copy, _chr_set, _mc_pages
 
 PPUCTRL   = $2000
 PPUMASK   = $2001
@@ -19,11 +19,102 @@ OAMDMA    = $4014
 
 .segment "HEADER"
     .byte "NES", $1A
-    .byte 2          ; 2 x 16KB PRG
-    .byte 1          ; 1 x 8KB CHR
-    .byte $01        ; mapper 0 (NROM), vertical mirroring
+    .byte 8          ; 8 x 16KB PRG = 128KB (96KB map data + 32KB program)
+    .byte 2          ; 2 x 8KB CHR
+    .byte $42        ; mapper 4 (MMC3), 8KB work RAM at $6000
     .byte $00
-    .res 8, 0
+    .byte 1          ; 1 x 8KB PRG RAM
+    .res 7, 0
+
+; map data fills 8KB banks 0..11; the program is banks 12..15 ($8000-$FFFF, 14 and 15 fixed)
+.segment "MAPS"
+    .incbin "build/maps.bin"
+
+.segment "FIXED"
+; power-on: only $E000-$FFFF is certain, so the mapper is set up here
+mmc3_reset:
+    sei
+    cld
+    ldx #0
+@r:
+    stx $8000
+    lda mmc3_init,x
+    sta $8001
+    inx
+    cpx #8
+    bne @r
+    lda #0
+    sta $A000        ; vertical mirroring
+    sta $E000        ; mapper IRQ off
+    lda #$80
+    sta $A001        ; work RAM on
+    jmp reset
+mmc3_init:
+    .byte 0, 2, 4, 5, 6, 7, 12, 13
+
+; void __fastcall__ chr_set(unsigned char first)  ; the four 1KB banks of $1000-$1FFF (4 = sprites, 8 = title)
+_chr_set:
+    ldx #2
+@c:
+    stx $8000
+    sta $8001
+    clc
+    adc #1
+    inx
+    cpx #6
+    bne @c
+    rts
+
+; void __fastcall__ map_copy(unsigned int page)  ; copies _mc_pages pages of map data to $6000.
+; Runs from the fixed bank with NMI off: bank 12 is swapped out of $8000 while it works.
+_map_copy:
+    sta tmp1          ; page low
+    stx tmp2          ; page high
+    and #$1F          ; page inside the 8KB bank
+    ora #$80
+    sta ptr1+1
+    ldx #5
+@s:
+    lsr tmp2
+    ror tmp1
+    dex
+    bne @s
+    lda #0
+    sta ptr1
+    sta ptr2
+    lda #$60
+    sta ptr2+1
+    lda #6
+    sta $8000
+    lda tmp1
+    sta $8001
+    ldx _mc_pages
+    ldy #0
+@b:
+    lda (ptr1),y
+    sta (ptr2),y
+    iny
+    bne @b
+    inc ptr2+1
+    inc ptr1+1
+    lda ptr1+1
+    cmp #$A0
+    bne @n
+    lda #$80
+    sta ptr1+1
+    inc tmp1
+    lda #6
+    sta $8000
+    lda tmp1
+    sta $8001
+@n:
+    dex
+    bne @b
+    lda #6
+    sta $8000
+    lda #12
+    sta $8001
+    rts
 
 .segment "BSS"
 _nmi_wait:    .res 1
@@ -42,6 +133,7 @@ _col_buf:     .res 52
 _attr_buf:    .res 7
 _vbuf_len:    .res 1
 _vbuf:        .res 64
+_mc_pages:    .res 1
 
 .segment "STARTUP"
 reset:
@@ -254,7 +346,7 @@ _pad_poll:
     rts
 
 .segment "VECTORS"
-    .word nmi, reset, irq
+    .word nmi, mmc3_reset, irq
 
 .segment "CHARS"
     .incbin "build/chr.bin"
