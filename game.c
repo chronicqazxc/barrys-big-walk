@@ -978,6 +978,7 @@ void ending(void) {
     center_str(22, "FOR BARRY, 2011-2026");
     center_str(24, "THANK YOU FOR PLAYING");
     center_str(26, "PUSH START");
+    scroll_lo = 0; scroll_hi = 0;
     ppu_on();
     music_play(mus_clear_p, mus_clear_t);
     do { frame(); } while (!(pad_new & PAD_START));

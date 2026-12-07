@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Barry's Big Walk">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#fbf6f8">
-<title>Barry’s Big Walk (Beta)</title>
+<title>Barry’s Big Walk</title>
 <script>
   // Runs before first paint so the theme does not flash. Same idea and storage key as barry.waynehsiao.app.
   (function () {
@@ -93,8 +93,6 @@
   .hero { flex: 1 0 auto; display: grid; place-items: center; text-align: center; padding: 8px var(--pad) 40px; }
   .hero-inner { display: grid; justify-items: center; gap: 18px; max-width: 760px; width: 100%; }
   .copy { display: grid; justify-items: center; min-width: 0; }
-  .beta { margin: 0 0 6px; display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: .85rem; letter-spacing: .06em; color: var(--accent); font-weight: 600; }
-  [data-theme="light"] .beta { color: #7a4fcf; }
   .portrait-wrap { position: relative; width: clamp(120px, 15vmin + 34px, 180px); aspect-ratio: 1; }
   .portrait-wrap::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(from 210deg, var(--accent), var(--gold), #f3a1b8, var(--accent)); box-shadow: 0 24px 60px -24px color-mix(in srgb, var(--accent) 60%, transparent); }
   .portrait { position: absolute; z-index: 1; inset: 0; border-radius: 50%; overflow: hidden; background: var(--bg-2); }
@@ -112,7 +110,6 @@
   #go:hover { filter: brightness(1.06); transform: translateY(-1px); }
   #go[disabled] { opacity: .7; cursor: default; transform: none; }
   .note { margin: 14px 0 0; color: var(--muted); font-size: .88rem; }
-  .betanote { margin: 6px 0 0; color: var(--muted); font-size: .88rem; max-width: 46ch; }
   .memorial { margin: 16px 0 0; padding: 8px 4px; font-size: .95rem; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
   [data-theme="light"] .memorial { color: #7a4fcf; }
   .memorial:hover { text-decoration-thickness: 2px; }
@@ -138,7 +135,7 @@
     :lang(ja) h1, :lang(ko) h1, :lang(zh-TW) h1 { font-size: clamp(1.6rem, 4.4vw, 2.4rem); }
     .tagline { margin-top: 6px; font-size: 1rem; }
     .about { margin-top: 4px; font-size: .88rem; line-height: 1.5; }
-    .keys, .note, .betanote { margin-top: 4px; font-size: .82rem; }
+    .keys, .note { margin-top: 4px; font-size: .82rem; }
     #go { margin-top: 10px; min-height: 44px; padding: 0 32px; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -166,54 +163,52 @@
         <span class="paw-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="5.5" cy="10" rx="2.2" ry="2.9"/><ellipse cx="9.8" cy="5.6" rx="2.2" ry="2.9"/><ellipse cx="14.2" cy="5.6" rx="2.2" ry="2.9"/><ellipse cx="18.5" cy="10" rx="2.2" ry="2.9"/><path d="M12 11c-3 0-6 3.2-6 6.2 0 2 1.6 2.8 3.2 2.8 1.2 0 1.8-.5 2.8-.5s1.6.5 2.8.5c1.6 0 3.2-.8 3.2-2.8 0-3-3-6.2-6-6.2z"/></svg></span>
       </div>
       <div class="copy">
-        <p class="beta" data-t="beta"></p>
         <h1 data-t="title"></h1>
         <p class="tagline" data-t="desc"></p>
         <p class="about" data-t="about"></p>
         <p class="keys" data-t="keys"></p>
         <button id="go" type="button" data-t="go"></button>
         <p class="note" data-t="note"></p>
-        <p class="betanote" data-t="betanote"></p>
-        <a class="memorial" href="https://barry.waynehsiao.app/" target="_blank" rel="noopener" data-t="memorial"></a>
+        <!-- hidden for beta test: <a class="memorial" href="https://barry.waynehsiao.app/" target="_blank" rel="noopener" data-t="memorial"></a> -->
       </div>
     </div>
   </header>
 </main>
 <nav id="gamebar" hidden aria-label="Barry">
   <button id="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10"/></svg><span data-t="home"></span></button>
-  <a id="mem" href="https://barry.waynehsiao.app/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.4 4.4 0 0 1 12 7.6 4.4 4.4 0 0 1 19.5 10C19.5 15.4 12 20 12 20z"/></svg><span data-t="memorialShort"></span></a>
+  <!-- hidden for beta test: <a id="mem" href="https://barry.waynehsiao.app/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.4 4.4 0 0 1 12 7.6 4.4 4.4 0 0 1 19.5 10C19.5 15.4 12 20 12 20z"/></svg><span data-t="memorialShort"></span></a> -->
 </nav>
 <a id="credit" href="THIRD_PARTY.md" target="_blank" rel="noopener">Plays in your browser with EmulatorJS</a>
 <script>
   // ---- Languages: English, Traditional Chinese (Taiwan), Japanese, Korean ----
   var LANGS = {
-    en: { label: 'EN', html: 'en', title: 'Barry’s Big Walk', beta: 'Beta version',
-      desc: 'A little game made for Barry, a Jack Russell Terrier.',
+    en: { label: 'EN', html: 'en', title: 'Barry’s Big Walk',
+      desc: 'A little game in loving memory of our beloved Barry, a Jack Russell Terrier.',
       about: 'The “Big Walk” is Barry’s long way home, across three levels. Jump, stomp and bark to get there.',
       keys: 'A jumps. B runs. Duck to bark.', go: 'Start the walk',
       note: 'Sound on. On a phone, turn it sideways.',
-      betanote: 'This game is in beta. We will keep improving and polishing it.', memorial: 'Visit Barry’s memorial site', home: 'Home', leave: 'Tap again to leave', memorialShort: 'Memorial', loading: 'Loading',
+      memorial: 'Visit Barry’s memorial site', home: 'Home', leave: 'Tap again to leave', memorialShort: 'Memorial', loading: 'Loading',
       error: 'The emulator (EmulatorJS) could not be loaded. Check your connection and reload.' },
-    zh: { label: '繁中', html: 'zh-TW', title: 'Barry的大散步', beta: '測試版',
-      desc: '為傑克羅素梗犬Barry做的小遊戲。',
+    zh: { label: '繁中', html: 'zh-TW', title: 'Barry的大散步',
+      desc: '紀念我們摯愛的傑克羅素梗犬Barry的小遊戲。',
       about: '「大散步」是Barry回家的漫長路途，共三個關卡。一路跳躍、踩敵人、吠叫前進。',
       keys: 'A 跳躍。B 奔跑。蹲下會吠叫。', go: '開始散步',
       note: '有聲音。手機請橫向使用。',
-      betanote: '這款遊戲目前為測試版，之後會持續改進與優化。', memorial: '前往 Barry 的紀念網站', home: '回首頁', leave: '再按一次離開', memorialShort: '紀念網站', loading: '載入中',
+      memorial: '前往 Barry 的紀念網站', home: '回首頁', leave: '再按一次離開', memorialShort: '紀念網站', loading: '載入中',
       error: '無法載入模擬器（EmulatorJS），請檢查網路連線後重新整理。' },
-    ja: { label: '日本語', html: 'ja', title: 'ベリーの大さんぽ', beta: 'ベータ版',
-      desc: 'ジャック・ラッセル・テリアのベリーのために作った、小さなゲームです。',
+    ja: { label: '日本語', html: 'ja', title: 'ベリーの大さんぽ',
+      desc: '最愛のジャック・ラッセル・テリア、ベリーを偲んで作った小さなゲームです。',
       about: '「大さんぽ」は、ベリーが家に帰るまでの長い道のり。3つのステージを、ジャンプして、敵を踏んで、吠えながら進みます。',
       keys: 'Aでジャンプ。Bでダッシュ。しゃがむと吠えます。', go: 'さんぽをはじめる',
       note: '音が出ます。スマホは横向きで。',
-      betanote: 'このゲームはベータ版です。これからも改良と仕上げを続けていきます。', memorial: 'ベリーのメモリアルサイトへ', home: 'ホームへ', leave: 'もう一度タップで戻る', memorialShort: 'メモリアル', loading: '読み込み中',
+      memorial: 'ベリーのメモリアルサイトへ', home: 'ホームへ', leave: 'もう一度タップで戻る', memorialShort: 'メモリアル', loading: '読み込み中',
       error: 'エミュレーター（EmulatorJS）を読み込めませんでした。接続を確認して再読み込みしてください。' },
-    ko: { label: '한국어', html: 'ko', title: '배리의 대산책', beta: '베타 버전',
-      desc: '잭 러셀 테리어 배리를 위해 만든 작은 게임입니다.',
+    ko: { label: '한국어', html: 'ko', title: '배리의 대산책',
+      desc: '사랑하는 잭 러셀 테리어 배리를 추억하며 만든 작은 게임입니다.',
       about: '‘대산책’은 배리가 집으로 돌아가는 긴 길입니다. 세 개의 스테이지를 점프하고, 적을 밟고, 짖으며 나아가세요.',
       keys: 'A는 점프. B는 달리기. 웅크리면 짖습니다.', go: '산책 시작',
       note: '소리가 납니다. 휴대폰은 가로로 돌려 주세요.',
-      betanote: '이 게임은 베타 버전입니다. 앞으로도 계속 다듬고 개선하겠습니다.', memorial: '배리 추모 사이트 방문하기', home: '처음으로', leave: '한 번 더 누르면 나가요', memorialShort: '추모 사이트', loading: '불러오는 중',
+      memorial: '배리 추모 사이트 방문하기', home: '처음으로', leave: '한 번 더 누르면 나가요', memorialShort: '추모 사이트', loading: '불러오는 중',
       error: '에뮬레이터(EmulatorJS)를 불러오지 못했습니다. 연결을 확인하고 새로고침하세요.' }
   };
   var ORDER = ['en', 'zh', 'ja', 'ko'];
@@ -237,7 +232,7 @@
   function t(k) { return LANGS[cur][k]; }
   function apply() {
     document.documentElement.lang = LANGS[cur].html;
-    document.title = t('title') + ' (' + t('beta') + ')';
+    document.title = t('title');
     if (FONT_CSS[cur] && !fontLoaded[cur]) {
       fontLoaded[cur] = true;
       var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS[cur]; document.head.appendChild(l);
