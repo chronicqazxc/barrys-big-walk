@@ -33,29 +33,60 @@
 #define MT_ARRU 31
 #define MT_ARRD 32
 #define MT_ARRR 33
-#define MT_D2 34
-#define MT_D3 35
-#define MT_D4 36
-#define MT_D5 37
-#define MT_D6 38
-#define MT_D7 39
-#define MT_D8 40
-#define MT_COUNT 41
-const unsigned char mt_tl[41] = {0,1,5,9,13,13,17,21,25,29,92,96,100,0,105,107,111,115,118,123,127,129,132,136,140,143,147,151,155,0,0,159,163,167,50,51,52,53,54,55,56};
-const unsigned char mt_tr[41] = {0,2,6,10,14,14,18,22,26,30,93,97,101,102,0,108,112,115,119,124,128,129,133,137,140,144,148,152,156,0,0,160,164,160,0,0,0,0,0,0,0};
-const unsigned char mt_bl[41] = {0,3,7,11,15,15,19,23,27,31,94,98,0,103,104,109,113,116,121,125,127,130,134,138,141,145,149,153,157,0,0,161,165,168,0,0,0,0,0,0,0};
-const unsigned char mt_br[41] = {0,4,8,12,16,16,20,24,28,91,95,99,0,104,106,110,114,117,122,126,128,131,135,139,142,146,150,154,158,0,0,162,166,166,0,0,0,0,0,0,0};
-const unsigned char mt_pal[41] = {0,0,0,3,2,2,2,0,1,1,0,0,0,2,2,0,0,3,3,0,0,0,2,2,2,0,2,2,2,0,0,1,1,1,1,1,1,1,1,1,1};
-const unsigned char mt_solid[41] = {0,1,1,1,1,1,1,0,0,0,0,0,1,0,0,0,0,0,0,1,1,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
-#define HUDDOT_TILE 169
-#define HUDBONE_TILE 170
-#define SPR0_TILE 168
-const unsigned char spr_bal_r[4] = {147,148,149,150};
-const unsigned char spr_bal_g[4] = {151,152,153,154};
-const unsigned char rig_str[9] = {155,156,157,158,156,159,160,156,161};
-const unsigned char spr_basket[3] = {162,163,164};
-const unsigned char spr_conf[2] = {165,166};
-#define STAR_TILE 167
+#define MT_POLE 34
+#define MT_POLEL 35
+#define MT_POLER 36
+#define MT_LOGJ 37
+#define MT_LOGJL 38
+#define MT_LOGJR 39
+#define MT_D2 40
+#define MT_D3 41
+#define MT_D4 42
+#define MT_D5 43
+#define MT_D6 44
+#define MT_D7 45
+#define MT_D8 46
+#define MT_REEDS00 47
+#define MT_HILL00 48
+#define MT_HILL01 49
+#define MT_TEA00 50
+#define MT_TEA01 51
+#define MT_PALM00 52
+#define MT_PALM01 53
+#define MT_PALM10 54
+#define MT_PALM11 55
+#define MT_PINE00 56
+#define MT_PINE10 57
+#define MT_DEAD00 58
+#define MT_DEAD10 59
+#define MT_PAGODA00 60
+#define MT_PAGODA01 61
+#define MT_PAGODA10 62
+#define MT_PAGODA11 63
+#define MT_MOON00 64
+#define MT_SUN00 65
+#define MT_SUN01 66
+#define MT_BOAT00 67
+#define MT_BOAT01 68
+#define MT_STAR00 69
+#define MT_RAIN00 70
+#define MT_SAND00 71
+#define MT_COUNT 72
+const unsigned char mt_tl[72] = {0,1,4,8,12,12,16,20,24,28,91,95,99,0,105,107,111,115,118,123,127,131,134,138,142,145,149,153,157,0,0,161,165,169,171,0,172,99,99,99,50,51,52,53,54,55,56,177,181,185,0,0,189,193,0,199,201,203,207,211,214,215,214,215,217,220,224,227,0,233,235,236};
+const unsigned char mt_tr[72] = {0,1,5,9,13,13,17,21,25,29,92,96,100,102,0,108,112,115,119,124,128,131,135,139,142,146,150,154,158,0,0,162,166,162,172,171,0,100,100,100,0,0,0,0,0,0,0,178,182,186,0,0,190,194,197,0,202,204,208,212,215,216,215,216,0,221,225,228,0,0,0,236};
+const unsigned char mt_bl[72] = {0,2,6,10,14,14,18,22,26,30,93,97,101,103,104,109,113,116,121,125,129,132,136,140,143,147,151,155,159,0,0,163,167,170,173,0,174,175,101,176,0,0,0,0,0,0,0,179,183,184,188,188,191,195,0,200,203,205,209,213,214,215,214,215,218,222,223,229,231,0,0,237};
+const unsigned char mt_br[72] = {0,3,7,11,15,15,19,23,27,31,94,98,101,104,106,110,114,117,122,126,130,133,137,141,144,148,152,156,160,0,0,164,168,168,174,173,0,176,175,101,0,0,0,0,0,0,0,180,184,187,188,188,192,196,198,0,204,206,210,212,215,216,215,216,219,223,226,230,232,234,235,238};
+const unsigned char mt_pal[72] = {0,0,0,3,2,2,3,0,1,1,0,0,0,2,2,0,0,3,3,0,0,0,2,2,2,0,2,2,2,0,0,1,1,1,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,3,3,3,3,1,1,0,0,3,3,3,3,1,2,2,3,3,1,1,0};
+const unsigned char mt_solid[72] = {0,1,1,1,1,1,1,0,0,0,0,0,1,0,0,0,0,0,0,1,1,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1};
+#define HUDDOT_TILE 239
+#define HUDBONE_TILE 240
+#define SPR0_TILE 184
+const unsigned char spr_bal_r[4] = {163,164,165,166};
+const unsigned char spr_bal_g[4] = {167,168,169,170};
+const unsigned char rig_str[9] = {171,172,173,174,172,175,176,172,177};
+const unsigned char spr_basket[3] = {178,179,180};
+const unsigned char spr_conf[2] = {181,182};
+#define STAR_TILE 183
 const unsigned char barry_idle[6] = {1,2,3,4,5,6};
 const unsigned char barry_run1[6] = {8,9,10,11,12,13};
 const unsigned char barry_run2[6] = {1,2,15,16,17,18};
@@ -73,34 +104,33 @@ const unsigned char barry_band_l[6] = {92,92,92,92,92,92};
 #define BAND_X 14
 #define BAND_XL 2
 #define BAND_Y 7
-const unsigned char spr_vac1[4] = {111,0,112,113};
-const unsigned char spr_vac2[4] = {114,0,115,113};
-const unsigned char spr_vacsq[4] = {0,0,116,117};
-const unsigned char spr_crow1[4] = {118,119,121,122};
-const unsigned char spr_crow2[4] = {123,124,125,126};
-const unsigned char spr_hedge1[4] = {127,128,129,130};
-const unsigned char spr_hedge2[4] = {127,128,131,132};
-const unsigned char spr_bone_it[4] = {133,134,135,136};
-const unsigned char spr_treat_it[2] = {137,138};
-const unsigned char spr_duck_it[4] = {139,140,141,142};
-const unsigned char spr_bark_spr[4] = {143,144,145,146};
-const unsigned char spr_roly1[4] = {169,170,171,172};
-const unsigned char spr_roly2[4] = {173,174,175,176};
-const unsigned char spr_koi[4] = {177,178,179,180};
-const unsigned char spr_jelly[4] = {181,182,183,184};
-const unsigned char spr_ember[4] = {185,186,187,188};
-const unsigned char spr_squirrel[4] = {189,190,191,192};
-const unsigned char spr_magpie[4] = {193,194,195,196};
-const unsigned char spr_burr[4] = {197,198,199,200};
-const unsigned char spr_rocket[4] = {201,202,203,204};
-const unsigned char spr_plat[2] = {205,206};
-const unsigned char spr_boss_v[8] = {0,212,213,214,215,216,217,218};
-const unsigned char spr_boss_c[8] = {139,219,220,221,222,223,224,225};
-#define SPARK_TILE 207
-#define ACORN_TILE 208
-#define DUST_TILE 209
-#define BOLT_TILE 210
-#define BUBBLE_TILE 211
+const unsigned char spr_crow1[4] = {135,136,137,138};
+const unsigned char spr_crow2[4] = {139,140,141,142};
+const unsigned char spr_hedge1[4] = {143,144,145,146};
+const unsigned char spr_hedge2[4] = {143,144,147,148};
+const unsigned char spr_bone_it[4] = {149,150,151,152};
+const unsigned char spr_treat_it[2] = {153,154};
+const unsigned char spr_duck_it[4] = {155,156,157,158};
+const unsigned char spr_bark_spr[4] = {159,160,161,162};
+const unsigned char spr_roly1[4] = {185,186,187,188};
+const unsigned char spr_roly2[4] = {189,190,191,192};
+const unsigned char spr_koi[4] = {193,194,195,196};
+const unsigned char spr_jelly[4] = {197,198,199,200};
+const unsigned char spr_ember[4] = {201,202,203,204};
+const unsigned char spr_squirrel[4] = {205,206,207,208};
+const unsigned char spr_magpie[4] = {209,210,211,212};
+const unsigned char spr_burr[4] = {213,214,215,216};
+const unsigned char spr_rocket[4] = {217,218,219,220};
+const unsigned char spr_plat[2] = {221,222};
+const unsigned char spr_boss_v[8] = {0,228,229,230,231,232,233,234};
+const unsigned char spr_boss_c[8] = {155,235,236,237,238,239,240,241};
+#define SPARK_TILE 223
+#define ACORN_TILE 224
+#define DUST_TILE 225
+#define BOLT_TILE 226
+#define BUBBLE_TILE 227
+const unsigned char spr_pigeon[40] = {111,0,112,113,114,0,115,113,135,136,137,138,139,140,141,142,0,0,116,117,118,119,121,122,118,119,123,124,127,128,129,130,131,132,133,134,0,0,125,126};
+#define THEME_BURROW 8
 const unsigned int map_page[38] = {0,10,20,29,36,46,55,64,72,83,93,102,110,121,132,141,150,161,171,180,189,200,210,219,228,239,249,259,270,283,295,306,317,322,326,328,330,332};
 const unsigned char map_pages[38] = {10,10,9,7,10,9,9,8,11,10,9,8,11,11,9,9,11,10,9,9,11,10,9,9,11,10,10,11,13,12,11,11,5,4,2,2,2,2};
 const unsigned char park_pal[32] = {33,15,23,41,33,15,48,16,33,15,39,55,33,15,0,16,33,15,48,7,33,15,48,22,33,15,0,16,33,15,23,39};

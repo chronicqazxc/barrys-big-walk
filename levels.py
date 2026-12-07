@@ -123,9 +123,12 @@ class Map:
     def trunk(s, c, w, r):
         """athletic ledge: a log top on a thin trunk"""
         s.deck(c, w, r, 'LOG')
-        m = c + w // 2
-        for y in range(r + 1, ROWS):
-            s.set(m, y, 'FENCE')
+        # an 8px trunk in the exact middle: one block for odd widths, two half blocks for even ones
+        for x, side in ((c + w // 2, ''),) if w % 2 else ((c + w // 2 - 1, 'L'), (c + w // 2, 'R')):
+            s.set(x, r, 'LOGJ' + side)
+            for y in range(r + 1, ROWS):
+                if s.g[y][x] not in SOLID:
+                    s.set(x, y, 'POLE' + side)
 
     def stairs(s, c, n, up=True, mat='STONE'):
         for i in range(n):
@@ -817,7 +820,8 @@ def build():
 
 
 # ================================================================ validator
-SOLID = {'GRASS', 'DIRT', 'STONE', 'BOXB', 'BOXT', 'USED', 'LOG', 'STUMPT', 'STUMP', 'THORN', 'BURROW', 'TUBE'}
+SOLID = {'GRASS', 'DIRT', 'STONE', 'BOXB', 'BOXT', 'USED', 'LOG', 'STUMPT', 'STUMP', 'THORN', 'BURROW', 'TUBE',
+         'LOGJ', 'LOGJL', 'LOGJR'}
 DEADLY = {'EMBER', 'THORN'}
 
 
@@ -845,15 +849,15 @@ def reachable(m, start_col, run, targets):
     def solid(x, y):
         return tile(x, y) in SOLID
 
-    def step(st, d, b, a, anew):
+    def step(st, d, b, a, anew, tick):
         px, py, vx, vy, og, used = st
-        maxv = 14 if swim else 30 if b else 18
+        maxv = 14 if swim else 40 if b else 25
         if d < 0:
             if vx > -maxv:
-                vx -= 4 if vx > 0 else 2
+                vx -= 4 if vx > 0 else 1 if vx > -25 else tick
         elif d > 0:
             if vx < maxv:
-                vx += 4 if vx < 0 else 2
+                vx += 4 if vx < 0 else 1 if vx < 25 else tick
         elif og:
             vx = max(0, vx - 2) if vx > 0 else min(0, vx + 2)
         if vx > maxv:
@@ -867,7 +871,7 @@ def reachable(m, start_col, run, targets):
             vy = min(16, vy + 1)
         else:
             if anew and og:
-                vy = -84 if abs(vx) > 22 else -76
+                vy = -84 if abs(vx) > 32 else -76
                 og = 0
             vy += 3 if vy < 0 and a else 6
             vy = min(64, vy)
@@ -983,7 +987,7 @@ def reachable(m, start_col, run, targets):
                     left_ground = False
                     for f in range(200):
                         prev = st[0] >> 4
-                        st = step(st, d, b, f < hold, f == 0 and hold > 0)
+                        st = step(st, d, b, f < hold, f == 0 and hold > 0, f & 1)
                         if not look(st, prev):
                             break
                         if not st[4]:

@@ -262,7 +262,9 @@
   function loop(t) {
     try {
       if (!last) last = t;
-      acc += Math.min(t - last, 100);
+      var d = Math.min(t - last, 100);
+      if (Math.abs(d - STEP) < 2) d = STEP;   // 60 Hz screen: exactly one game frame per refresh
+      acc += d;
       last = t;
       while (acc >= STEP) { nes.frame(); acc -= STEP; }
     } catch (e) {

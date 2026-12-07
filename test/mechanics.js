@@ -170,4 +170,10 @@ for (const [map, gate, lane, idx] of [[15, 56, 2, 0], [15, 128, 0, 1], [27, 56, 
   g.wr('powered', 0); g.wr16('timer', 1); until(g, () => g.rd('pstate') === 3, 100); until(g, () => g.rd('pstate') === 0, 1500);
   ok(g.rd('powered') === 2, 'duck is back after a rescue');
 }
+// ---- without the cheat a rescue takes the equipment away
+{
+  const g = H.start(0); clear(g); g.wr('powered', 2); g.wr16('timer', 1);
+  until(g, () => g.rd('pstate') === 3, 100); until(g, () => g.rd('pstate') === 4, 1500); until(g, () => g.rd('pstate') === 0, 1500);
+  ok(g.rd('powered') === 0, 'a rescue returns Barry to plain');
+}
 console.log(`${n - fails}/${n} checks passed`);
