@@ -191,9 +191,16 @@ void frame(void) {
     wait_frame();
     pad_old = pad; pad = pad_poll(); pad_new = pad & (pad ^ pad_old);
 }
-void ppu_off(void) { nmi_mask = 0; nmi_split = 0; wait_frame(); PPUCTRL = 0; chr_set(4); }
+void ppu_off(void) { nmi_mask = 0; nmi_split = 0; wait_frame(); PPUCTRL = 0; chr_set(SPR_UNIT0); }
 void ppu_on(void) { t = PPUSTATUS; PPUCTRL = nmi_ctrl; nmi_mask = 0x1E; frame(); }
 void vram_adr(unsigned int a) { PPUADDR = a >> 8; PPUADDR = (unsigned char)a; }
+/* CHR-ROM data (metatile tables, screens) is read through $2007 with rendering off: n bytes from $1000 */
+void ppu_read(unsigned char* d, unsigned int n) { vram_adr(0x1000); t = PPUDATA; do { *d++ = PPUDATA; } while (--n); }
+/* background CHR set: two 2 KB banks at $0000 (MMC3 R0/R1), u in 1 KB units */
+void chr_bg(unsigned char u) {
+    *(volatile unsigned char*)0x8000 = 0; *(volatile unsigned char*)0x8001 = u;
+    *(volatile unsigned char*)0x8000 = 1; *(volatile unsigned char*)0x8001 = u + 2;
+}
 void clear_nt(void) {
     unsigned int n;
     vram_adr(0x2000);
@@ -803,23 +810,22 @@ void spr_clip(int sx, unsigned char sy, unsigned char tile, unsigned char attr) 
     if (sx < 0 || sx > 255 || sy < 28 || sy >= 232) return;
     spr((unsigned char)sx, sy, tile, attr);
 }
-void draw_boss(int sx, unsigned char sy, const unsigned char* tl) {
-    static unsigned char r, x0;
-    if (sx >= 0 && sx <= 224 && sy >= 28 && sy < 200) {
-        x0 = (unsigned char)sx; q_y = sy;
-        for (r = 0; r < 8; r += 2) {
-            q_a = 2; q_x = x0; q_t = tl[r]; spr_q(); q_x += 8; q_t = tl[r + 1]; spr_q();
-            q_a = 0x42; q_x += 8; spr_q(); q_x += 8; q_t = tl[r]; spr_q();
+/* 32x32 boss, 16 tiles (asymmetric art, faces left); the bottom row may use another palette (Old Thunder's bolts) */
+void draw_boss(int sx, unsigned char sy, const unsigned char* tl, unsigned char bot) {
+    static unsigned char r, c, i, x0;
+    i = 0;
+    if (sx >= 0 && sx <= 224 && sy >= 28 && sy < 200) {     /* fully on screen: the fast path */
+        x0 = (unsigned char)sx; q_y = sy; q_a = 2;
+        for (r = 0; r < 4; ++r) {
+            if (r == 3) q_a = bot;
+            q_x = x0;
+            for (c = 0; c < 4; ++c) { q_t = tl[i++]; if (q_t) spr_q(); q_x += 8; }
             q_y += 8;
         }
         return;
     }
-    for (r = 0; r < 4; ++r) {
-        spr_clip(sx, sy + (r << 3), tl[r << 1], 2);
-        spr_clip(sx + 8, sy + (r << 3), tl[(r << 1) + 1], 2);
-        spr_clip(sx + 16, sy + (r << 3), tl[(r << 1) + 1], 0x42);
-        spr_clip(sx + 24, sy + (r << 3), tl[r << 1], 0x42);
-    }
+    for (r = 0; r < 4; ++r)
+        for (c = 0; c < 4; ++c) { if (tl[i]) spr_clip(sx + (c << 3), sy + (r << 3), tl[i], r == 3 ? bot : 2); ++i; }
 }
 void objects_draw(void) {
     unsigned char k;
@@ -845,26 +851,29 @@ void objects_draw(void) {
             else if (o_s[n] == 3) draw_meta(sx, yy, spr_roly2, 2, 3);
             else draw_meta(sx, yy, spr_roly1, 2, 3 | fl | a);
             break;
-        case O_GULL: draw_meta(sx, yy, (frame_cnt & 8) ? spr_crow1 : spr_crow2, 2, 2 | fl); break;
-        case O_KOI: draw_meta(sx, yy, spr_koi, 2, 3 | fl); break;
-        case O_JELLY: draw_meta(sx, yy, spr_jelly, 2, 2 | fl); break;
+        case O_GULL: draw_meta(sx, yy, (frame_cnt & 8) ? spr_crow1 : spr_crow2, 2, 1 | fl); break;
+        case O_KOI: draw_meta(sx, yy, (frame_cnt & 16) ? spr_koi : spr_koi2, 2, 1 | fl); break;
+        case O_JELLY: draw_meta(sx, yy, (frame_cnt & 16) ? spr_jelly : spr_jelly2, 2, 2 | fl); break;
         case O_LEAP:
-            if (yy < 224) draw_meta(sx, yy, o_p[n] ? spr_ember : spr_koi, 2, 3 | (o_vy[n] > 0 ? 0x80 : 0) | a);
+            if (yy < 224) draw_meta(sx, yy, o_p[n] ? ((frame_cnt & 4) ? spr_ember : spr_ember2) : spr_koi, 2, (o_p[n] ? 3 : 1) | (o_vy[n] > 0 ? 0x80 : 0) | a);
             break;
-        case O_SQUIRREL: draw_meta(sx, yy, spr_squirrel, 2, 3 | fl | (barry_left(n) ? 0 : 0x40)); break;
-        case O_MAGPIE: draw_meta(sx, yy, spr_magpie, 2, 2 | fl); break;
-        case O_BURR: draw_meta(sx, yy, spr_burr, 2, 2 | fl | ((frame_cnt & 16) ? 0x40 : 0)); break;
-        case O_ROCKET: draw_meta(sx, yy, spr_rocket, 2, 3 | fl | a); break;
+        case O_SQUIRREL: draw_meta(sx, yy, (frame_cnt & 16) ? spr_squirrel : spr_squirrel2, 2, 3 | fl | (barry_left(n) ? 0 : 0x40)); break;
+        case O_MAGPIE: draw_meta(sx, yy, (frame_cnt & 8) ? spr_magpie : spr_magpie2, 2, 1 | fl); break;
+        case O_BURR: draw_meta(sx, yy, (frame_cnt & 8) ? spr_burr : spr_burr2, 2, 3 | fl); break;
+        case O_ROCKET: draw_meta(sx, yy, spr_rocket, 2, 1 | fl | a); break;
         case O_SHOT:
             spr_clip(sx, yy, o_p[n] == 0 ? ACORN_TILE : o_p[n] == 1 ? DUST_TILE : BOLT_TILE, o_p[n] == 1 ? 2 : 3);
             break;
         case O_BOSS:
-            if (!(boss_flash & 4)) draw_boss(sx, yy, o_p[n] == 4 ? spr_boss_c : spr_boss_v);
+            if (!(boss_flash & 4)) {
+                if (o_p[n] == 4) draw_boss(sx, yy, spr_boss_c + (o_s[n] == 2 ? 32 : boss_flash ? 16 : 0), 3);
+                else draw_boss(sx, yy, spr_boss_v + (o_s[n] == 1 ? 48 : (o_p[n] >= 2 && o_tm[n] < 16) ? 32 : (frame_cnt & 16) ? 16 : 0), 2);
+            }
             if (o_s[n] == 1) spr_clip(sx + 26 + ((frame_cnt >> 4) & 3), yy - 4 - ((frame_cnt >> 3) & 7), 'Z', 2);
             break;
         case O_PLAT:
             spr_clip(sx, yy, spr_plat[0], 3); spr_clip(sx + 8, yy, spr_plat[1], 3);
-            spr_clip(sx + 16, yy, spr_plat[1], 3); spr_clip(sx + 24, yy, spr_plat[0], 0x43);
+            spr_clip(sx + 16, yy, spr_plat[2], 3); spr_clip(sx + 24, yy, spr_plat[3], 3);
             break;
         case O_WHEEL:
             len = (o_p[n] & 1) ? 5 : 4; ph = o_vy[n];
@@ -1148,7 +1157,7 @@ void draw_hud_static(void) {
     vram_adr(0x204B); PPUDATA = HUDBONE_TILE; PPUDATA = 'x';
     vram_adr(0x2053); PPUDATA = '1' + (cur_lv >> 2); PPUDATA = '-'; PPUDATA = '1' + (cur_lv & 3);
     vram_adr(0x2060 + 30); PPUDATA = HUDDOT_TILE;
-    vram_adr(0x23C0); for (c = 0; c < 8; ++c) PPUDATA = (c == 2) ? 0x15 : 0x55;   /* carrot icon (col 11, row 2) uses pal 0 */
+    vram_adr(0x23C0); for (c = 0; c < 8; ++c) PPUDATA = (c == 2) ? 0x95 : 0x55;   /* carrot icon (col 11, row 2) uses the item palette 2 */
 }
 void load_level(void) {
     unsigned char c, cam_col;
@@ -1164,6 +1173,8 @@ void load_level(void) {
     lv_map = WRAM + (p[1] | ((unsigned int)p[2] << 8));
     for (c = 0; c < 13; ++c) lv_rows[c] = (unsigned char*)lv_map + (unsigned int)c * lv_w;
     lv_pal = WRAM + 8;
+    chr_set(WRAM[61]); ppu_read((unsigned char*)0x7000, 768);   /* this theme's metatile tables */
+    chr_set(WRAM[62]); chr_bg(WRAM[60]);                       /* this world's sprites, this theme's tiles */
     if (keep_time) { timer = keep_time; keep_time = 0; }
     vbuf_len = 0; col_pending = 0; build_half = 0;
     for (c = 0; c < MAXO; ++c) o_t[c] = 0;
@@ -1278,6 +1289,9 @@ unsigned char play_level(unsigned char arrive) {
             k = (frame_cnt >> 3) & 7;
             vb_begin(0x3F0A, 1); vb_byte(k < 5 ? lv_pal[10] : k == 6 ? 0x07 : 0x17);
         }
+        else if ((frame_cnt & 15) == 4 && WRAM[63] && !vbuf_len) {   /* water highlights twinkle */
+            vb_begin(0x3F0F, 1); vb_byte((frame_cnt & 16) ? WRAM[63] : lv_pal[15]);
+        }
         draw_player();
         if (pstate == 4 && rig_phase) draw_barry_at(rig_x, 192, 0, facing, powered);
         if (pstate == 3 && rig_phase == 3) {         /* waits for the balloons: dazed after a hit */
@@ -1326,49 +1340,37 @@ void card(void) {
     wait_frames(150);
 }
 #pragma codesize (pop)
-void portrait_screen(unsigned char top) {
-    unsigned char ax, ay, a, q, tc, tr;
-    for (tr = 0; tr < PORT_H; ++tr) {
-        vram_adr(0x2000 + ((unsigned int)(top + tr) << 5) + 11);
-        for (tc = 0; tc < PORT_W; ++tc) PPUDATA = portrait[tr * PORT_W + tc];
-    }
-    vram_adr(0x23C0);
-    for (ay = 0; ay < 8; ++ay) {
-        for (ax = 0; ax < 8; ++ax) {
-            a = 0;
-            for (q = 0; q < 4; ++q) {
-                tc = (ax << 2) + ((q & 1) << 1); tr = (ay << 2) + ((q & 2));
-                if (!(tc >= 10 && tc <= 20 && tr >= top && tr < top + PORT_H)) a |= 1 << (q << 1);
-            }
-            PPUDATA = a;
-        }
-    }
-}
 /* after a game over the title also offers to continue at the world reached (SELECT switches) */
 void menu_marks(void) {
-    vb_begin(0x2000 + (19 << 5) + 6, 1); vb_byte(want_cont ? '-' : ' ');
-    vb_begin(0x2000 + (20 << 5) + 6, 1); vb_byte(want_cont ? ' ' : '-');
+    vb_begin(0x2000 + (18 << 5) + 6, 1); vb_byte(want_cont ? '-' : ' ');
+    vb_begin(0x2000 + (19 << 5) + 6, 1); vb_byte(want_cont ? ' ' : '-');
+}
+/* title / ending: a whole nametable (tiles + attributes, 1 KB) stored in CHR-ROM, background from the title set */
+void screen_nt(unsigned char unit) {
+    unsigned char* p;
+    unsigned int n;
+    ppu_off();
+    chr_set(unit); ppu_read((unsigned char*)0x7400, 1024); chr_set(SPR_UNIT0);
+    chr_bg(TITLE_UNIT);
+    nmi_ctrl = 0x88;
+    load_pal(title_pal); hide_sprites();
+    vram_adr(0x2000); p = (unsigned char*)0x7400; n = 1024;
+    do { PPUDATA = *p++; } while (--n);
+}
+void title_sprites(unsigned char x, unsigned char f, unsigned char cx) {
+    oam_i = 4; draw_barry_at(x, 211, f, 0, 0); draw_meta(cx, 211, spr_bone_it, 2, 3); finish_oam();
 }
 void title(void) {
     unsigned char blink = 0;
-    ppu_off();
-    chr_set(8);
-    nmi_ctrl = 0x98;
-    load_pal(title_pal); clear_nt(); hide_sprites();
-    center_str(2, "BARRY'S BIG WALK");
-    portrait_screen(6);
-    center_str(18, "PUSH START");
-    center_str(22, "A  JUMP");
-    center_str(23, "B  RUN / DUCK: BARK");
-    center_str(25, "STARRING BARRY");
-    center_str(26, "THE JACK RUSSELL TERRIER");
+    screen_nt(NT_TITLE_UNIT);
+    title_sprites(12, 1, 224);
     want_cont = has_cont;
     if (has_cont) {
-        put_str(0x2000 + (19 << 5) + 8, "CONTINUE WORLD "); PPUDATA = '1' + cont_w;
-        put_str(0x2000 + (20 << 5) + 8, "NEW GAME");
-        vram_adr(0x2000 + (19 << 5) + 6); PPUDATA = '-';
+        put_str(0x2000 + (18 << 5) + 8, "CONTINUE WORLD "); PPUDATA = '1' + cont_w;
+        put_str(0x2000 + (19 << 5) + 8, "NEW GAME");
+        vram_adr(0x2000 + (18 << 5) + 6); PPUDATA = '-';
     }
-    if (cheat) center_str(24, "CHEAT ON");
+    if (cheat) center_str(20, "CHEAT ON");
     scroll_lo = 0; scroll_hi = 0;
     ppu_on();
     music_play(mus_main_p, mus_main_t);
@@ -1383,11 +1385,11 @@ void title(void) {
             else cheat_i = 0;
             if (cheat_i == CHEAT_LEN) {
                 cheat = 1; sfx(SFX_CHEAT);
-                vb_begin(0x2000 + (24 << 5) + 12, 8); for (k = 0; k < 8; ++k) vb_byte("CHEAT ON"[k]);
+                vb_begin(0x2000 + (20 << 5) + 12, 8); for (k = 0; k < 8; ++k) vb_byte("CHEAT ON"[k]);
             }
         }
-        if (++blink == 32) { blink = 0; vb_begin(0x2000 + (18 << 5) + 11, 10); for (k = 0; k < 10; ++k) vb_byte(' '); }
-        else if (blink == 16) { vb_begin(0x2000 + (18 << 5) + 11, 10); for (k = 0; k < 10; ++k) vb_byte("PUSH START"[k]); }
+        if (++blink == 32) { blink = 0; vb_begin(0x2000 + (17 << 5) + 11, 10); for (k = 0; k < 10; ++k) vb_byte(' '); }
+        else if (blink == 16) { vb_begin(0x2000 + (17 << 5) + 11, 10); for (k = 0; k < 10; ++k) vb_byte("PUSH START"[k]); }
     }
     music_stop();
     sfx(SFX_POWER);
@@ -1408,18 +1410,10 @@ void game_over(void) {
 }
 #pragma codesize (pop)
 void ending(void) {
-    ppu_off();
-    chr_set(8);
-    nmi_ctrl = 0x98;
-    load_pal(title_pal); clear_nt(); hide_sprites();
-    center_str(2, "BARRY MADE IT HOME!");
-    portrait_screen(5);
-    center_str(17, "GOOD GIRL, BARRY.");
-    put_str(0x2000 + (20 << 5) + 9, "SCORE ");
+    screen_nt(NT_ENDING_UNIT);
+    put_str(0x2000 + (19 << 5) + 9, "SCORE ");
     for (k = 0; k < 6; ++k) PPUDATA = '0' + score[k];
-    center_str(22, "FOR BARRY, 2011-2026");
-    center_str(24, "THANK YOU FOR PLAYING");
-    center_str(26, "PUSH START");
+    title_sprites(12, 0, 224);
     scroll_lo = 0; scroll_hi = 0;
     ppu_on();
     music_play(mus_clear_p, mus_clear_t);

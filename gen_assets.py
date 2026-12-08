@@ -1,7 +1,7 @@
 # Builds CHR (chr.bin), assets.h (levels, metatiles, palettes, music, sfx) and preview PNGs
 # for "Barry's Big Walk" NES ROM.  Run with ComfyUI's venv python (needs PIL).
 import os, sys, itertools
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, 'build')
@@ -581,7 +581,20 @@ MT['HUDDOT'] = None  # tile only
 
 def art(fn):
     return [''.join(str(fn(x, y)) for x in range(16)) for y in range(16)]
-MT['EMBER'] = (art(lambda x, y: 0 if y < 3 and (x + y * 3) % 7 else 3 if (x * 5 + y * 3) % 11 < 3 else 2 if y > 2 else 3), 2, 0)
+crest=[4,3,2,2,2,3,4,5,5,4,3,3,3,4,5,5]
+def lava_top(x,y):
+    c=crest[x]
+    if y<c: return 0
+    if y<c+3: return 3
+    if (x,y) in {(3,10),(4,10),(4,9),(3,9),(11,12),(12,12)}: return 3
+    return 2
+def lava_deep(x,y):
+    if y in (3,4) and 2<=x<=6 and not(y==3 and x in(2,6)): return 3
+    if y in (11,12) and 9<=x<=13 and not(y==12 and x in(9,13)): return 1
+    if (x,y) in {(12,5),(13,5),(4,13),(5,13)}: return 1
+    return 2
+MT['EMBER'] = (art(lava_top), 2, 0)
+MT['EMBERD'] = (art(lava_deep), 2, 0)
 MT['THORN'] = (art(lambda x, y: (3 if x % 4 in (1, 2) and y >= 6 - 3 * (x % 4 == 1) else 0) if y < 8 else 2 if (x + y) % 5 else 1), 2, 1)
 MT['BURROW'] = (rows16("""
 0000111111110000
@@ -673,7 +686,7 @@ MT_ORDER = ['SKY','GRASS','DIRT','STONE','BOXB','BOXT','USED','BONE','CLOUDL','C
 MT_ID = {n: i for i, n in enumerate(MT_ORDER)}
 mt_tiles = []   # list of (tl,tr,bl,br)
 mt_pal = []; mt_solid = []
-MT_ORDER += ['EMBER','THORN','BURROW','TUBE','PLUG','BELL','HIDDEN','HIDGOLD','ARRU','ARRD','ARRR','POLE','POLEL','POLER','LOGJ','LOGJL','LOGJR'] + DIGITS
+MT_ORDER += ['EMBER','THORN','BURROW','TUBE','PLUG','BELL','HIDDEN','HIDGOLD','ARRU','ARRD','ARRR','POLE','POLEL','POLER','LOGJ','LOGJL','LOGJR'] + DIGITS + ['EMBERD']
 MT_ID = {n: i for i, n in enumerate(MT_ORDER)}
 sys.path.insert(0, HERE); import art; art.apply(MT)
 sys.path.insert(0, HERE); import scenery
@@ -1295,36 +1308,33 @@ BUBBLE = art8("""
 ........
 ........
 ........""")
-def half32(fn):
+def half32(draw):
     """a mirror-symmetric 32x32 boss: only the left 16x32 half is stored (2 x 4 tiles)"""
-    rows = [''.join(str(fn(x, y)) for x in range(16)) for y in range(32)]
+    im = Image.new('L', (32, 32), 0); draw(ImageDraw.Draw(im))
+    rows = [''.join(str(im.getpixel((x, y))) for x in range(16)) for y in range(32)]
     return [sp.add(t) for t in split_tiles(grid(rows), 16, 32)]
-def vac(x, y):                      # The Big Vacuum: handle, motor head with two angry eyes, wide nozzle
-    if y < 6: return 1 if (x in (10, 15) and y > 0) or (y == 1 and x > 10) else 0
-    if y < 24:
-        edge = 16 - min(12, 5 + (y - 6))
-        if x < edge: return 0
-        if x == edge or y == 6: return 1
-        if 12 <= y <= 15 and 8 <= x <= 11: return 1 if (x >= 10 and y >= 13) else 3
-        if y == 11 and 7 <= x <= 12 and y - 11 == 0: return 1
-        if 19 <= y <= 20 and x >= 10: return 1
-        return 2
-    if y < 30:
-        if x < 1: return 0
-        return 1 if y in (24, 29) or x == 1 else 3 if y == 25 else 2
-    return 1 if 3 <= x <= 7 else 0
-def cloudb(x, y):                   # Old Thunder: a dark cloud with a scowl
-    def inside(x, y):
-        return any((x - cx) ** 2 + (y - cy) ** 2 <= r * r for cx, cy, r in ((15, 12, 10), (7, 17, 7), (15, 18, 9)))
-    if not inside(x, y):
-        return 3 if 27 <= y <= 31 and x in (8 - (y - 27) // 2, 14 - (y - 27) // 2) else 0
-    if not (inside(x - 1, y) and inside(x, y - 1) and inside(x, y + 1)): return 1
-    if 13 <= y <= 17 and 8 <= x <= 12: return 1 if (x >= 10 and y >= 14) else 3
-    if y == 11 + (x - 7) // 2 and 7 <= x <= 13: return 1
-    if y == 22 and x >= 11: return 1
-    return 2
+def vac(d):   # upright vacuum: loop handle, round canister with a grumpy face, wide floor nozzle
+    d.rounded_rectangle((10,0,21,8),4,outline=3,width=2)      # handle
+    d.rectangle((14,7,17,9),fill=2)
+    d.rounded_rectangle((4,8,27,25),7,fill=3,outline=2)       # body
+    d.line((7,11,13,14),fill=1,width=2)                        # brow
+    d.rectangle((8,14,12,18),fill=1); d.point((9,15),fill=3)   # eye
+    d.line((12,22,16,21),fill=1,width=2)                       # frown
+    d.rectangle((13,25,18,26),fill=2)                          # neck
+    d.rounded_rectangle((0,26,31,30),2,fill=2,outline=3)       # nozzle
+    d.line((3,28,15,28),fill=1)
+    d.rectangle((3,30,7,31),fill=3)                            # wheel
+def cloud(d):  # wide storm cloud: scalloped bumps top and bottom, scowl, two bolts
+    P=[(16,8,7),(8,12,5),(5,17,5),(10,19,5),(16,19,6),(16,14,10)]
+    for cx,cy,r in P: d.ellipse((cx-r,cy-r,cx+r,cy+r),fill=1)
+    for cx,cy,r in P: d.ellipse((cx-r+1,cy-r+1,cx+r-1,cy+r-1),fill=3)
+    d.line((8,10,13,13),fill=1,width=2)
+    d.rectangle((9,13,12,17),fill=1); d.point((10,14),fill=3)
+    d.rectangle((13,20,15,21),fill=1); d.rectangle((12,21,12,22),fill=1)
+    d.polygon([(8,24),(12,24),(10,27),(12,27),(6,31),(8,28),(6,28)],fill=1)
+    d.polygon([(9,25),(10,25),(8,28),(9,28),(8,29),(9,27),(7,27)],fill=3)
 BOSSV = half32(vac)
-BOSSC = half32(cloudb)
+BOSSC = half32(cloud)
 
 # ---------------------------------------------------------------- portrait from Barry's photo
 img = Image.open(PHOTO).convert('RGB')
@@ -1490,48 +1500,68 @@ SFX_ORDER = ['jump','bone','stomp','bump','bark','power','hurt','oneup','tick','
 # ---------------------------------------------------------------- emit chr.bin
 def table_bytes(t):
     return b''.join(s if s is not None else bytes(16) for s in t.slots)
-chr_bin = table_bytes(bg) + table_bytes(sp) + table_bytes(port) + bytes(4096)
-assert len(chr_bin) == 16384
+# ---------------------------------------------------------------- CHR-ROM (128 KB) and per-theme metatiles: artpack.py
+scenery.dress(MAPS)
+import artpack
+ART_MODE = os.environ.get('BARRY_ART', 'new')
+AP = artpack.build(globals(), mode=ART_MODE)
+SPR_SETS, TITLE_TAB, DATA_BLOCKS, AP_EXTRA = artpack.finish(globals(), AP, mode=ART_MODE)
+chr_bin = artpack.layout(AP, globals(), SPR_SETS, TITLE_TAB, DATA_BLOCKS)
 open(os.path.join(BUILD, 'chr.bin'), 'wb').write(chr_bin)
+artpack.collision_ref(globals(), AP, os.path.join(BUILD, 'collision_ref.json'))
 
 # ---------------------------------------------------------------- emit assets.h
 H = []
 def arr(name, data, typ='unsigned char'):
     H.append('const %s %s[%d] = {%s};' % (typ, name, len(data), ','.join(str(x) for x in data)))
 H.append('/* generated by gen_assets.py - do not edit */')
-for i, n in enumerate(MT_ORDER): H.append('#define MT_%s %d' % (n, i))
-H.append('#define MT_COUNT %d' % len(MT_ORDER))
-arr('mt_tl', [t[0] for t in mt_tiles]); arr('mt_tr', [t[1] for t in mt_tiles])
-arr('mt_bl', [t[2] for t in mt_tiles]); arr('mt_br', [t[3] for t in mt_tiles])
-arr('mt_pal', mt_pal); arr('mt_solid', mt_solid)
+# metatile ids: the ids the game logic tests are fixed (artpack.LOGIC); every theme bank has its own table of
+# up to 128 metatiles, read from CHR-ROM into work RAM at $7000 by load_level (6 arrays of 128)
+for i, n in enumerate(artpack.LOGIC): H.append('#define MT_%s %d' % (n, i))
+for k, n in enumerate(('mt_tl', 'mt_tr', 'mt_bl', 'mt_br', 'mt_pal', 'mt_solid')):
+    H.append('#define %s ((unsigned char*)0x%04X)' % (n, 0x7000 + k * artpack.MTN))
+for n, v in AP_EXTRA.items(): H.append('#define %s %d' % (n, v))
 H.append('#define HUDDOT_TILE %d' % HUDDOT_TILE)
 H.append('#define HUDBONE_TILE %d' % HUDBONE_TILE)
-H.append('#define SPR0_TILE %d' % SPR0_TILE)
-arr('spr_bal_r', BAL_RED); arr('spr_bal_g', BAL_GOLD)
-arr('rig_str', RIG_STR); arr('spr_basket', BASKET); arr('spr_conf', CONF)
-H.append('#define STAR_TILE %d' % STAR[0])
+R = AP.remap                                    # today's tiles at their place in the new sprite sets
+H.append('#define SPR0_TILE %d' % R(SPR0_TILE))
+arr('spr_bal_r', [R(t) for t in BAL_RED]); arr('spr_bal_g', [R(t) for t in BAL_GOLD])
+arr('rig_str', [R(t) for t in RIG_STR]); arr('spr_basket', [R(t) for t in BASKET]); arr('spr_conf', [R(t) for t in CONF])
+H.append('#define STAR_TILE %d' % R(STAR[0]))
 for k in FRAME_KEYS + tuple(x + '_left' for x in FRAME_KEYS):
-    arr('barry_%s' % k, barry_tiles[k])
-arr('barry_band', [barry_band[k] for k in FRAME_KEYS])
-arr('barry_band_l', [barry_band[k + '_left'] for k in FRAME_KEYS])
+    arr('barry_%s' % k, [R(t) for t in barry_tiles[k]])
+arr('barry_band', [R(barry_band[k]) for k in FRAME_KEYS])
+arr('barry_band_l', [R(barry_band[k + '_left']) for k in FRAME_KEYS])
 H.append('#define BAND_X %d' % BAND_X); H.append('#define BAND_XL %d' % (16 - BAND_X)); H.append('#define BAND_Y %d' % BAND_Y)
-for nm, t in (('crow1', CROW1), ('crow2', CROW2),
-              ('hedge1', HEDGE1), ('hedge2', HEDGE2), ('bone_it', BONE_IT), ('treat_it', TREAT_IT), ('duck_it', DUCK_IT),
-              ('bark_spr', BARK), ('roly1', ROLY1), ('roly2', ROLY2), ('koi', KOI), ('jelly', JELLY), ('ember', EMBERB),
-              ('squirrel', SQUIRREL), ('magpie', MAGPIE), ('burr', BURR), ('rocket', ROCKET), ('plat', PLAT),
-              ('boss_v', BOSSV), ('boss_c', BOSSC)):
-    arr('spr_' + nm, t)
-for nm, t in (('SPARK', SPARK), ('ACORN', ACORN), ('DUST', DUST), ('BOLT', BOLT), ('BUBBLE', BUBBLE)):
-    H.append('#define %s_TILE %d' % (nm, t))
-arr('spr_pigeon', VAC1 + VAC2 + CROW1 + CROW2 + VACSQ + MOLE1 + MOLE2 + BAT1 + BAT2 + MOLESQ)
+for nm, t in (('hedge1', HEDGE1), ('hedge2', HEDGE2), ('bone_it', BONE_IT), ('treat_it', TREAT_IT), ('duck_it', DUCK_IT),
+              ('bark_spr', BARK), ('roly1', ROLY1), ('roly2', ROLY2)):
+    arr('spr_' + nm, [R(x) for x in t])          # kept art (HEDGE, ROLY, CARROT, DUCK rejected in review: unchanged)
+for nm, t in (('DUST', DUST), ('BOLT', BOLT), ('BUBBLE', BUBBLE)):
+    H.append('#define %s_TILE %d' % (nm, R(t)))
+if ART_MODE == 'new':                            # redrawn enemies (artpack.sprite_sets)
+    for nm, t in AP.spr.items(): arr(nm, t)
+    for nm, v in AP.spr_defs.items(): H.append('#define %s %d' % (nm, v))
+    H.append('#define NEW_SPRITES 1')
+else:
+    for nm, t in (('crow1', CROW1), ('crow2', CROW2), ('koi', KOI), ('jelly', JELLY), ('ember', EMBERB),
+                  ('squirrel', SQUIRREL), ('magpie', MAGPIE), ('burr', BURR), ('rocket', ROCKET), ('plat', PLAT),
+                  ('boss_v', BOSSV), ('boss_c', BOSSC)):
+        arr('spr_' + nm, t)
+    for nm, t in (('SPARK', SPARK), ('ACORN', ACORN)):
+        H.append('#define %s_TILE %d' % (nm, t))
+    arr('spr_pigeon', VAC1 + VAC2 + CROW1 + CROW2 + VACSQ + MOLE1 + MOLE2 + BAT1 + BAT2 + MOLESQ)
 H.append('#define THEME_BURROW %d' % levels.BURROW)
-scenery.dress(MAPS)
 # map blobs: 256-byte aligned in the 96 KB of data banks; game.c copies one to work RAM at $6000
 blob = bytearray(); m_page = []; m_pages = []
 for L in MAPS:
     d = [L.w, L.theme, L.time // 10, L.flags, L.goal, 255 if L.check is None else L.check, len(L.burrows), len(L.gates)]
-    d += THEME_PALS[L.theme]                               # 32 palette bytes at 8
-    d += list(L.name.encode().ljust(24, b'\0'))            # stage name at 40
+    k_ = MAPS.index(L)
+    d += AP.pals[k_]                                       # 32 palette bytes at 8
+    nm = list(L.name.encode().ljust(20, b'\0'))             # stage name at 40 (max 19 characters)
+    assert len(nm) == 20, L.name
+    d += nm + [AP.bg_unit[AP.bank_of_map[k_]], AP.data_unit0 + AP.mt_index[AP.bank_of_map[k_]],
+               AP.spr_unit0 + 4 * (artpack.world_of(AP.map_ids[k_]) - 1),
+               AP.cycle[k_] if AP.cycle else 0]   # 63: water twinkle colour (0 = none)   # CHR units at 60, 61, 62
     for b in L.burrows: d += list(b)
     for g in L.gates: d += list(g)
     for c, r, t, par in L.objs: d += [c, r, t, par]
@@ -1539,7 +1569,7 @@ for L in MAPS:
     d += [len(d) & 0xFF, len(d) >> 8]          # placeholder, replaced below by the map offset
     off = len(d)
     d[-2], d[-1] = off & 0xFF, off >> 8
-    for r in range(ROWS): d += [MT_ID[n] for n in L.g[r]]
+    for r in range(ROWS): d += AP.grids[k_][r]
     assert len(d) <= 0x1000, (L.name, len(d))
     pages = (len(d) + 255) // 256
     m_page.append(len(blob) // 256); m_pages.append(pages)
@@ -1548,9 +1578,9 @@ assert len(blob) <= 96 * 1024, len(blob)
 print('map data', len(blob), 'bytes of', 96 * 1024)
 open(os.path.join(BUILD, 'maps.bin'), 'wb').write(blob + bytes(96 * 1024 - len(blob)))
 arr('map_page', m_page, 'unsigned int'); arr('map_pages', m_pages)
-arr('park_pal', THEME_PALS[0])
-arr('title_pal', TITLE_PAL); arr('card_pal', CARD_PAL)
-arr('portrait', port_map)
+arr('park_pal', AP.after_storm or THEME_PALS[0])
+arr('title_pal', getattr(AP, 'title_pal', None) or TITLE_PAL); arr('card_pal', CARD_PAL)
+# (the portrait is part of the title / ending nametables in CHR-ROM, see artpack.title_screens)
 H.append('#define PORT_W %d' % (PW // 8)); H.append('#define PORT_H %d' % (PH // 8))
 for k, v in SONGS.items(): arr(k, v)
 for i, k in enumerate(SFX_ORDER):

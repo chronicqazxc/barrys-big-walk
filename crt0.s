@@ -20,7 +20,7 @@ OAMDMA    = $4014
 .segment "HEADER"
     .byte "NES", $1A
     .byte 8          ; 8 x 16KB PRG = 128KB (96KB map data + 32KB program)
-    .byte 2          ; 2 x 8KB CHR
+    .byte 16         ; 16 x 8KB CHR = 128KB (see artpack.py for the layout)
     .byte $42        ; mapper 4 (MMC3), 8KB work RAM at $6000
     .byte $00
     .byte 1          ; 1 x 8KB PRG RAM

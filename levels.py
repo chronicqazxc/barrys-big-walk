@@ -63,7 +63,7 @@ class Map:
     def ember(s, c, n):
         for x in range(c, c + n):
             s.set(x, 11, 'EMBER')
-            s.set(x, 12, 'EMBER')
+            s.set(x, 12, 'EMBERD')
 
     def thorn(s, c, n, r=11):
         for x in range(c, c + n):
@@ -822,7 +822,7 @@ def build():
 # ================================================================ validator
 SOLID = {'GRASS', 'DIRT', 'STONE', 'BOXB', 'BOXT', 'USED', 'LOG', 'STUMPT', 'STUMP', 'THORN', 'BURROW', 'TUBE',
          'LOGJ', 'LOGJL', 'LOGJR'}
-DEADLY = {'EMBER', 'THORN'}
+DEADLY = {'EMBER', 'EMBERD', 'THORN'}
 
 
 def reachable(m, start_col, run, targets):
@@ -943,7 +943,7 @@ def reachable(m, start_col, run, targets):
         if y >= 236:
             return False
         for xx, yy in ((ux + 8, y + 12), (ux + 15, y + 12)):
-            if tile(xx, yy) == 'EMBER':
+            if tile(xx, yy) in ('EMBER', 'EMBERD'):
                 return False
         if st[4] and (tile(ux + 6, y + 16) == 'THORN' or tile(ux + 17, y + 16) == 'THORN'):
             return False

@@ -2,7 +2,7 @@
 
 A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an original game in the classic side-scrolling style (run, jump, stomp, blocks with prizes), not a copy of any existing game.
 
-**ROM:** `build/barrys_big_walk.nes` (iNES, mapper 4 / MMC3: 128 KB PRG, 16 KB CHR, 8 KB work RAM, vertical mirroring). Runs in common NES emulators (Mesen, FCEUX, Nestopia, RetroArch); on a flash cart it needs MMC3 support (not tried on hardware).
+**ROM:** `build/barrys_big_walk.nes` (iNES, mapper 4 / MMC3: 128 KB PRG, 128 KB CHR, 8 KB work RAM, vertical mirroring). Runs in common NES emulators (Mesen, FCEUX, Nestopia, RetroArch); on a flash cart it needs MMC3 support (not tried on hardware).
 
 ## Controls
 | Button | Action |
