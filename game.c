@@ -84,6 +84,14 @@ unsigned char on_ground, facing, anim, inv, bark_cd, pstate, ptimer;
    dazed = the hit costs a life, so the balloons come once he lands (he waits with the stars);
    falling = he dropped below the ground line into a pit (hurt frame + 'aaah'). */
 unsigned char ouch, dazed, falling;
+/* game feel: coyote = frames he may still jump after leaving a ledge; jbuf = an early A press is remembered;
+   hitstop = freeze on a stomp; cam_lead = Barry's screen x (smaller when running, to see further ahead) */
+#define COYOTE 7
+#define JBUF 7
+#define LEDGE 6
+#define CORNER 5
+unsigned char coyote, jbuf, hitstop, cam_lead, dust_t, dust_y;
+unsigned int dust_x;
 unsigned char build_half;
 /* balloon rescue: pstate 3 = caught after a fall and carried up, 4 = lowered back at the restart point.
    rig = balloons + strings + basket, drawn at screen position (rig_x, rig_y) = Barry's top-left. */
@@ -129,6 +137,7 @@ void music_play(const unsigned char* p, const unsigned char* tr) {
 void music_stop(void) {
     mp_p = 0; mp_t = 0; APU(0x04) = 0x30; APU(0x08) = 0x80;
 }
+#pragma codesize (push, 200)
 void music_tick(void) {
     unsigned char d;
     if (mus_paused) return;
@@ -164,9 +173,11 @@ void music_tick(void) {
         } else if (mt_tri == 2) APU(0x08) = 0x80;
     }
 }
+#pragma codesize (pop)
 #pragma codesize (push, 100)
 void sfx(unsigned char id) { sp_p = sfx_ptab[id]; sn_p = sfx_ntab[id]; sp_hi = 0xFF; }
 #pragma codesize (pop)
+#pragma codesize (push, 200)
 void sfx_tick(void) {
     unsigned char v;
     if (sp_p) {
@@ -184,6 +195,7 @@ void sfx_tick(void) {
         else { APU(0x0C) = 0x30 | v; APU(0x0E) = sn_p[1]; APU(0x0F) = 0xF8; sn_p += 2; }
     }
 }
+#pragma codesize (pop)
 
 /* ------------------------------------------------------------------ PPU helpers */
 void frame(void) {
@@ -228,15 +240,20 @@ void vb_byte(unsigned char b) { vbuf[vbuf_len++] = b; }
 
 /* ------------------------------------------------------------------ sprites */
 /* hot helpers take their arguments in zero-page globals (cc65 stack arguments are slow) */
+#pragma codesize (push, 200)
 void spr_q(void) {
     if (oam_i == 0) return;
     OAM[oam_i] = q_y - 1; OAM[oam_i + 1] = q_t; OAM[oam_i + 2] = q_a; OAM[oam_i + 3] = q_x;
     oam_i += 4;
 }
+#pragma codesize (pop)
 #define spr(X, Y, T, A) (q_x = (X), q_y = (Y), q_t = (T), q_a = (A), spr_q())
+#pragma codesize (push, 200)
 void finish_oam(void) { while (oam_i) { OAM[oam_i] = 0xF0; oam_i += 4; } }
+#pragma codesize (pop)
 /* 16 pixel wide metasprite, h = 1 or 2 tile rows; attr bit6 = h-flip, bit7 = v-flip */
 #pragma codesize (push, 100)
+#pragma codesize (push, 200)
 void draw_meta(int sx, unsigned char sy, const unsigned char* tl, unsigned char rows, unsigned char attr) {
     unsigned char a, b, c, d;
     if (sx < -15 || sx > 255 || sy >= 240) return;
@@ -250,6 +267,8 @@ void draw_meta(int sx, unsigned char sy, const unsigned char* tl, unsigned char 
     if (sx + 8 <= 255) { q_x = sx + 8; q_y = sy; q_t = b; spr_q(); if (rows == 2) { q_y = sy + 8; q_t = d; spr_q(); } }
 }
 #pragma codesize (pop)
+#pragma codesize (pop)
+#pragma codesize (push, 200)
 void draw_barry_at(int sx, unsigned char sy, unsigned char f, unsigned char face, unsigned char band) {
     const unsigned char* tl;
     unsigned char col, row, tile, attr, dx;
@@ -271,6 +290,7 @@ void draw_barry_at(int sx, unsigned char sy, unsigned char f, unsigned char face
         }
     }
 }
+#pragma codesize (pop)
 
 /* two dizzy stars circling over Barry's head (sx, sy = his top-left on screen) */
 void draw_stars(int sx, unsigned char sy) {
@@ -375,6 +395,7 @@ void confetti_burst(unsigned char x, unsigned char y, unsigned char life) {
 }
 /* each piece moves every other frame (half the pieces per frame, double step) to stay inside the frame budget;
    all pieces are drawn every frame */
+#pragma codesize (push, 200)
 void confetti_tick(void) {
     static unsigned char n, cx, cy, ph, fl;
     static signed char v;
@@ -402,11 +423,13 @@ void confetti_tick(void) {
         if (cy >= 28) { q_x = cx; q_y = cy; q_t = spr_conf[n & 1]; q_a = (n & 2) ? fl ^ 0x40 : fl; spr_q(); }
     }
 }
+#pragma codesize (pop)
 
 /* ------------------------------------------------------------------ level map */
 /* the current map is a copy in work RAM, so bumped boxes and eaten carrots are written straight into it */
 unsigned char get_tile_q(void) { return lv_rows[q_r][q_c]; }   /* q_c, q_r */
 #define get_tile(C, R) (q_c = (C), q_r = (R), get_tile_q())
+#pragma codesize (push, 200)
 unsigned char tile_q(void) {        /* q_px, q_py (world pixels) */
     if (q_py < 32 || q_py >= 240) return MT_SKY;
     q_c = q_px >> 4;
@@ -414,6 +437,7 @@ unsigned char tile_q(void) {        /* q_px, q_py (world pixels) */
     q_r = ((unsigned char)q_py >> 4) - 2;
     return get_tile_q();
 }
+#pragma codesize (pop)
 #define tile_at(X, Y) (q_px = (X), q_py = (Y), tile_q())
 #pragma codesize (push, 100)
 void set_tile(unsigned char c, unsigned char r, unsigned char v) {
@@ -428,6 +452,7 @@ void set_tile(unsigned char c, unsigned char r, unsigned char v) {
 unsigned char pal_a[14], pal_b[14];
 const unsigned char* lv_map;
 /* column streaming is split in two halves (tiles, then attributes) to stay inside one frame each */
+#pragma codesize (push, 200)
 void build_col_tiles(unsigned char col) {
     static const unsigned char* bp;
     static unsigned char r, m, j;
@@ -440,6 +465,8 @@ void build_col_tiles(unsigned char col) {
         bp += lv_w;
     }
 }
+#pragma codesize (pop)
+#pragma codesize (push, 200)
 void build_col_attr(unsigned char col) {
     static const unsigned char* bp;
     static unsigned char r, j;
@@ -450,6 +477,7 @@ void build_col_attr(unsigned char col) {
         attr_buf[r] = pal_a[j] | (pal_b[j] << 2) | (pal_a[j + 1] << 4) | (pal_b[j + 1] << 6);
     }
 }
+#pragma codesize (pop)
 void build_col(unsigned char col) { build_col_tiles(col); build_col_attr(col); }
 #pragma codesize (push, 100)
 void write_col_direct(void) {
@@ -475,6 +503,7 @@ void add_score(unsigned char pos, unsigned char n) {
     hud_dirty |= 1;
 }
 #pragma codesize (pop)
+#pragma codesize (push, 200)
 void hud_update(void) {
     if ((hud_dirty & 1) && vbuf_len < 48) {
         vb_begin(0x2043, 6); for (k = 0; k < 6; ++k) vb_byte('0' + score[k]); hud_dirty &= ~1;
@@ -488,6 +517,7 @@ void hud_update(void) {
         hud_dirty &= ~4;
     }
 }
+#pragma codesize (pop)
 void got_bone(void) {
     add_score(4, 1);
     if (++bones >= 100) { bones = 0; ++lives; sfx(SFX_ONEUP); } else sfx(SFX_BONE);
@@ -506,6 +536,7 @@ unsigned char spawn_obj(unsigned char type, unsigned int x, unsigned char yy) {
     return 0xFF;
 }
 #pragma codesize (push, 100)
+#pragma codesize (push, 200)
 void spawn_due(void) {
     static unsigned char c, n, type, par;
     c = (cam_x >> 4) + 17;
@@ -523,18 +554,22 @@ void spawn_due(void) {
     }
 }
 #pragma codesize (pop)
+#pragma codesize (pop)
 void obj_rearm(unsigned char from_col) {
     obj_p = lv_obj;
     while (obj_p[0] != 255 && obj_p[0] < from_col) obj_p += 4;
 }
 /* Barry is left of object n */
 unsigned char barry_left(unsigned char n) { return ux + 4 < o_x[n]; }
+#pragma codesize (push, 200)
 void fall_step(unsigned char n) {
     unsigned char bottom;
     bottom = o_y[n] + 16;
     if (o_vy[n] >= 0 && SOLID(tile_at(o_x[n] + 8, bottom))) { o_y[n] = (bottom & 0xF0) - 16; o_vy[n] = 0; }
     else { if (o_vy[n] < 4 && !(frame_cnt & 1)) ++o_vy[n]; o_y[n] += o_vy[n]; }
 }
+#pragma codesize (pop)
+#pragma codesize (push, 200)
 void walker(unsigned char n, unsigned char h) {
     unsigned int ex, front;
     unsigned char bottom, tp;
@@ -552,6 +587,7 @@ void walker(unsigned char n, unsigned char h) {
         o_y[n] += o_vy[n];
     }
 }
+#pragma codesize (pop)
 /* walking pigeon: walks, and (flap pigeon, param 1) every couple of seconds flaps up for a short flight.
    o_base = 0xFF while flying. */
 void pigeon(unsigned char n) {
@@ -641,6 +677,7 @@ void boss_update(unsigned char n) {
     }
 }
 #pragma codesize (pop)
+#pragma codesize (push, 200)
 void objects_update(void) {
     static unsigned char n, m, tp, c, bottom;
     static signed char dx, dy;
@@ -805,11 +842,14 @@ void objects_update(void) {
         if (o_y[n] >= 232 && o_t[n] != O_BONEPOP && o_vy[n] >= 0 && o_t[n] != O_LEAP && o_t[n] != O_PLAT && o_t[n] != O_WHEEL) o_t[n] = 0;
     }
 }
+#pragma codesize (pop)
 /* one 8x8 sprite at a signed screen x (clipped, kept below the HUD) */
+#pragma codesize (push, 200)
 void spr_clip(int sx, unsigned char sy, unsigned char tile, unsigned char attr) {
     if (sx < 0 || sx > 255 || sy < 28 || sy >= 232) return;
     spr((unsigned char)sx, sy, tile, attr);
 }
+#pragma codesize (pop)
 /* 32x32 boss, 16 tiles (asymmetric art, faces left); the bottom row may use another palette (Old Thunder's bolts) */
 void draw_boss(int sx, unsigned char sy, const unsigned char* tl, unsigned char bot) {
     static unsigned char r, c, i, x0;
@@ -911,7 +951,7 @@ void hurt(unsigned char knock_left) {
     if (inv || pstate || ouch) return;
     /* knockback hop away from the enemy, facing it; no control until he lands */
     vx = knock_left ? -20 : 20; facing = knock_left ? 0 : 1;
-    vy = -44; on_ground = 0; ouch = 22; sfx(SFX_YELP);
+    vy = -44; on_ground = 0; coyote = 0; jbuf = 0; ouch = 22; sfx(SFX_YELP);
     if (powered) { --powered; inv = 100; band_pal(); }   /* duck -> bandana -> plain */
     else dazed = 1;                                   /* the balloons come once he has landed */
 }
@@ -960,14 +1000,47 @@ void try_burrow(void) {
         }
     }
 }
+/* dust puffs at his feet (take-off, hard landing, skid) */
+void dust(void) { dust_t = 8; dust_x = ux + 8; dust_y = y + 9; }
+/* a step he only just missed (feet at most LEDGE px under its top): lift him onto it. x = the side he moves to */
+unsigned char ledge(unsigned int x) {
+    static int ny;
+    if (on_ground || vy < 0 || ((y + 15) & 15) >= LEDGE) return 0;
+    ny = ((y + 15) & 0xFFF0) - 16;
+    if (SOLID(tile_at(x, ny + 3))) return 0;
+    y = ny; py = y << 4; vy = 0;
+    return 1;
+}
+/* only one corner of his head clips a plain block: slide him past it (question boxes are still hit) */
+unsigned char corner(unsigned char t1, unsigned char t2) {
+    static unsigned char d;
+    static unsigned int x;
+    if (SOLID(t1) && !SOLID(t2) && !is_hidden(t2)) {
+        if (t1 == MT_BOXB || t1 == MT_BOXT) return 0;
+        d = 16 - ((unsigned char)(ux + 7) & 15);
+        if (d > CORNER || SOLID(tile_at(ux + 19 + d, y + 3))) return 0;
+        x = ux + d;
+    } else if (SOLID(t2) && !SOLID(t1) && !is_hidden(t1)) {
+        if (t2 == MT_BOXB || t2 == MT_BOXT) return 0;
+        d = ((unsigned char)(ux + 16) & 15) + 1;
+        if (d > CORNER || ux < cam_x + d || SOLID(tile_at(ux + 4 - d, y + 3))) return 0;
+        x = ux - d;
+    } else return 0;
+    ux = x; px = x << 4;
+    return 1;
+}
+#pragma codesize (push, 200)
 void player_update(void) {
     static unsigned char maxv, t1, t2, col, row, n, swim;
     static unsigned int cx, ox;
     static int feet;
     swim = lv_flags & F_SWIM;
     maxv = swim ? 14 : (pad & PAD_B) ? 40 : 25;     /* about 2.5 and 1.6 px per frame */
-    if (pad & PAD_LEFT) { facing = 1; if (vx > -(signed char)maxv) vx -= (vx > 0) ? 4 : (vx > -25) ? 1 : (frame_cnt & 1); }   /* builds up: walk, then run */
-    else if (pad & PAD_RIGHT) { facing = 0; if (vx < (signed char)maxv) vx += (vx < 0) ? 4 : (vx < 25) ? 1 : (frame_cnt & 1); }
+    t1 = vx < 0 ? -vx : vx;
+    if (!on_ground && !swim && t1 > maxv) maxv = t1;   /* in the air the take-off speed is kept, B or not */
+    /* quick first step, then walk, then run; turning round brakes hard */
+    if (pad & PAD_LEFT) { facing = 1; if (vx > -(signed char)maxv) vx -= (vx > 0) ? 4 : (vx > -12) ? 2 : (vx > -25) ? 1 : (frame_cnt & 1); }
+    else if (pad & PAD_RIGHT) { facing = 0; if (vx < (signed char)maxv) vx += (vx < 0) ? 4 : (vx < 12) ? 2 : (vx < 25) ? 1 : (frame_cnt & 1); }
     else if (on_ground) {
         if (vx > 0) { vx -= 2; if (vx < 0) vx = 0; }
         else if (vx < 0) { vx += 2; if (vx > 0) vx = 0; }
@@ -978,11 +1051,15 @@ void player_update(void) {
         if (pad_new & PAD_A) { vy = -28; on_ground = 0; sfx(SFX_JUMP); }
         if (++vy > 16) vy = 16;
     } else {
-        if ((pad_new & PAD_A) && on_ground) {
-            vy = (vx > 32 || vx < -32) ? -84 : -76; on_ground = 0; sfx(SFX_JUMP);
+        if (pad_new & PAD_A) jbuf = JBUF; else if (jbuf) --jbuf;
+        if (jbuf && coyote) {
+            vy = (vx > 32 || vx < -32) ? -84 : -76; on_ground = 0; coyote = 0; jbuf = 0; falling = 0; sfx(SFX_JUMP);
+            dust();
         }
-        if (vy < 0 && (pad & PAD_A)) vy += 3; else vy += 6;
+        /* holding A: a floatier rise and a short hang at the top; letting go drops him */
+        if ((pad & PAD_A) && vy < 12) vy += (vy < -12) ? 3 : 2; else vy += 6;
         if (vy > 64) vy = 64;
+        if (on_ground && (frame_cnt & 3) == 0 && ((vx > 20 && (pad & PAD_LEFT)) || (vx < -20 && (pad & PAD_RIGHT)))) dust();
     }
     if (bark_cd) --bark_cd;
     if ((pad_new & PAD_B) && !bark_cd && powered == 2) {   /* bark wave only with the duck */
@@ -998,15 +1075,16 @@ void player_update(void) {
     if (ux < cam_x) { ux = cam_x; px = ux << 4; vx = 0; }
     if (ux > ((unsigned int)lv_w << 4) - 24) { ux = ((unsigned int)lv_w << 4) - 24; px = ux << 4; vx = 0; }
     if (vx > 0) {
-        if (SOLID(tile_at(ux + 19, y + 3)) || SOLID(tile_at(ux + 19, y + 15))) {
+        if (SOLID(tile_at(ux + 19, y + 3)) || (SOLID(tile_at(ux + 19, y + 15)) && !ledge(ux + 19))) {
             ux = ((ux + 19) & 0xFFF0) - 20; px = ux << 4; vx = 0;
         }
     } else if (vx < 0) {
-        if (SOLID(tile_at(ux + 4, y + 3)) || SOLID(tile_at(ux + 4, y + 15))) {
+        if (SOLID(tile_at(ux + 4, y + 3)) || (SOLID(tile_at(ux + 4, y + 15)) && !ledge(ux + 4))) {
             ux = ((ux + 4) | 15) + 1 - 4; px = ux << 4; vx = 0;
         }
     }
     /* vertical */
+    t2 = !on_ground && vy > 44;                    /* a hard landing raises dust */
     py += vy;
     if (py < (swim ? (32 << 4) : 0)) { py = swim ? (32 << 4) : 0; vy = 0; }
     y = py >> 4;
@@ -1014,6 +1092,7 @@ void player_update(void) {
     if (vy >= 0) {
         if (SOLID(tile_at(ux + 6, y + 16)) || SOLID(tile_at(ux + 17, y + 16))) {
             y = ((y + 16) & 0xFFF0) - 16; py = y << 4; vy = 0; on_ground = 1;
+            if (t2) dust();
         } else {
             on_ground = 0;
             feet = y + 16;                         /* floating platforms: solid from above only */
@@ -1028,7 +1107,7 @@ void player_update(void) {
     } else {
         t1 = tile_at(ux + 7, y + 2);
         t2 = tile_at(ux + 16, y + 2);
-        if (SOLID(t1) || SOLID(t2) || is_hidden(t1) || is_hidden(t2)) {
+        if ((SOLID(t1) || SOLID(t2) || is_hidden(t1) || is_hidden(t2)) && !corner(t1, t2)) {
             cx = ux + 12;
             row = ((y + 2) >> 4) - 2;
             col = cx >> 4;
@@ -1043,16 +1122,16 @@ void player_update(void) {
     /* carrots in the air */
     check_bone(ux + 8, y + 6); check_bone(ux + 16, y + 6); check_bone(ux + 12, y + 13);
     if (on_ground && vx) anim += (vx < 0 ? -vx : vx) >> 1; else anim = 0;   /* legs follow the speed */
-    if (on_ground) falling = 0;
+    if (on_ground) { falling = 0; coyote = COYOTE; } else if (coyote) --coyote;
     /* embers: a powered Barry bounces out, a plain one is picked up by the balloons */
     if (tile_at(ux + 8, y + 12) == MT_EMBER || tile_at(ux + 15, y + 12) == MT_EMBER) {
         if (powered || inv) {
             if (!inv) { --powered; inv = 100; band_pal(); sfx(SFX_YELP); }
-            vy = -76; on_ground = 0; falling = 0;
+            vy = -76; on_ground = 0; falling = 0; coyote = 0; jbuf = 0;
         } else { sfx(SFX_YELP); rescue(); return; }
     }
     if (on_ground && (tile_at(ux + 6, y + 16) == MT_THORN || tile_at(ux + 17, y + 16) == MT_THORN)) hurt(facing ? 0 : 1);
-    if (!swim && y >= 200 && !on_ground && vy > 0 && !falling) { falling = 1; ouch = 0; sfx(SFX_FALL); }   /* in a pit */
+    if (!swim && y >= 200 && !on_ground && vy > 0 && !falling && !coyote) { falling = 1; ouch = 0; sfx(SFX_FALL); }   /* in a pit */
     if (y >= 236) { rescue(); return; }   /* fell into a pit (seen falling a little longer): the balloons catch him */
     t = tile_at(ux + 12, y + 10);
     if (t == MT_PLUG || t == MT_BELL) {
@@ -1068,6 +1147,7 @@ void player_update(void) {
     }
     if (on_ground && (pad_new & PAD_DOWN) && !ouch) try_burrow();
 }
+#pragma codesize (pop)
 /* loop mazes: at a gate column the lane Barry is in must be the right one, else the last 32 columns repeat */
 #pragma codesize (push, 100)
 void gate_check(void) {
@@ -1083,30 +1163,32 @@ void gate_check(void) {
     obj_rearm((unsigned char)(cam_x >> 4) + 12);
 }
 #pragma codesize (pop)
+void __fastcall__ bounce(signed char v) { vy = v; hitstop = 3; jbuf = 0; }
 void collide_objects(void) {
-    static unsigned char n, pt, pb, tp, m, len, ph, size, stomp;
+    static unsigned char n, pt, pb, tp, m, len, ph, size, stomp, drop;
     static signed char cx, cy;
     static unsigned int pl, pr;
     static int sx, wy;
     pl = ux + 4; pr = ux + 19; pt = y + 2; pb = y + 15;
+    drop = vy > 0 && !(lv_flags & F_SWIM);
     for (n = 0; n < MAXO; ++n) {
         tp = o_t[n];
         if (!tp || o_s[n] == 1 || o_s[n] == 2) continue;
         if (tp <= O_SHOT) {
             size = tp == O_SHOT ? 7 : 15;
             if (!(pr >= o_x[n] + 2 && pl <= o_x[n] + size - 2 && pb >= o_y[n] + (size >> 2) + 1 && pt <= o_y[n] + size)) continue;
-            stomp = vy > 0 && pb < o_y[n] + 12 && !(lv_flags & F_SWIM);
+            stomp = drop && pb < o_y[n] + 12;
             if (tp == O_ROLY) {
                 if (o_s[n] == 3) {                         /* kick the curled ball away */
                     o_s[n] = 4; o_vx[n] = (o_x[n] + 8 > ux + 12) ? 2 : -2; o_tm[n] = 24; sfx(SFX_BUMP);
-                    if (stomp) vy = -48;
+                    if (stomp) bounce(-48);
                 } else if (stomp) {                        /* curl up / stop a rolling ball */
-                    o_s[n] = 3; o_tm[n] = 0; vy = (pad & PAD_A) ? -72 : -48; add_score(3, 1); sfx(SFX_STOMP);
+                    o_s[n] = 3; o_tm[n] = 0; bounce((pad & PAD_A) ? -72 : -48); add_score(3, 1); sfx(SFX_STOMP);
                 } else if (o_s[n] == 0 || !o_tm[n]) hurt(o_x[n] + 8 > ux + 12);
             } else if (stomp && tp != O_HEDGE && tp != O_KOI && tp != O_JELLY && tp != O_BURR && tp != O_SHOT &&
                        !(tp == O_LEAP && o_p[n])) {
                 if (tp == O_PIGEON && o_base[n] != 0xFF) { o_s[n] = 1; o_tm[n] = 0; } else kill_obj(n);
-                vy = (pad & PAD_A) ? -72 : -48;
+                bounce((pad & PAD_A) ? -72 : -48);
                 add_score(3, 1); sfx(SFX_STOMP);
             } else hurt(o_x[n] + 8 > ux + 12);
         } else if (tp == O_BOSS) {
@@ -1135,6 +1217,12 @@ void draw_player(void) {
     if (pstate == 3 || pstate == 4) return;           /* in the rescue basket (drawn by draw_rig) */
     if (pstate == 5 && ptimer > 20) return;
     if (py < 0 || (py >> 4) >= 240) return;
+    if (dust_t) {
+        --dust_t;
+        sx = (int)dust_x - (int)cam_x;
+        spr_clip(sx - 8 + dust_t, dust_y, DUST_TILE, 2);
+        spr_clip(sx + 8 - dust_t, dust_y, DUST_TILE, 0x42);
+    }
     if (inv && (frame_cnt & 2)) return;
     sx = (int)(px >> 4) - (int)cam_x;
     sy = py >> 4;
@@ -1183,6 +1271,7 @@ void load_level(void) {
     cam_x = (unsigned int)cam_col << 4;
     px = (cam_x + 40) << 4; py = 192 << 4; vx = 0; vy = 0; ux = cam_x + 40; y = 192;
     facing = 0; inv = 0; bark_cd = 0; pstate = 0; ptimer = 0; on_ground = 1; anim = 0; ouch = 0; dazed = 0; falling = 0;
+    coyote = 0; jbuf = 0; hitstop = 0; dust_t = 0; cam_lead = 112;
     rider = 0xFF; boss_down = 0; boss_flash = 0; boss_timer = 0; sky_pending = 0;
     for (gate_i = 0; gate_i < n_gate && lv_gate[gate_i << 1] <= cam_col; ++gate_i) ;
     time_tick = 0; hud_dirty = 7;
@@ -1199,11 +1288,16 @@ void load_level(void) {
     nmi_split = 1;
     ppu_on();
 }
+#pragma codesize (push, 200)
 void camera_update(void) {
     unsigned int maxc, tgt;
     maxc = ((unsigned int)lv_w << 4) - 256;
-    if (ux > cam_x + 112) {
-        tgt = ux - 112;
+    if (frame_cnt & 1) {                       /* running: ease him back to see further ahead */
+        if (vx > 28) { if (cam_lead > 96) --cam_lead; }
+        else if (cam_lead < 112) ++cam_lead;
+    }
+    if (ux > cam_x + cam_lead) {
+        tgt = ux - cam_lead;
         if (tgt > cam_x + 4) tgt = cam_x + 4;
         cam_x = tgt;
         if (cam_x > maxc) cam_x = maxc;
@@ -1213,6 +1307,7 @@ void camera_update(void) {
         else { build_col_attr(next_col); build_half = 0; col_pending = 1; ++next_col; }
     }
 }
+#pragma codesize (pop)
 void pause_loop(void) {
     mus_paused = 1; APU(0x04) = 0x30; APU(0x08) = 0x80;
     sfx(SFX_PAUSE);
@@ -1229,7 +1324,10 @@ unsigned char play_level(unsigned char arrive) {
     else if (arrive == 2) inv = 90;
     while (1) {
         if ((pad_new & PAD_START) && pstate == 0) pause_loop();
-        if (pstate == 0) {
+        if (hitstop) {                             /* a few frozen frames make a stomp land */
+            --hitstop;
+            if (pad_new & PAD_A) jbuf = JBUF;
+        } else if (pstate == 0) {
             if (ouch || dazed) { pad = 0; pad_new = 0; }   /* knocked back: no control */
             player_update();
             if (pstate == 0 && (ouch || dazed)) {

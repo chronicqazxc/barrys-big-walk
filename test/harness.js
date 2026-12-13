@@ -3,11 +3,12 @@ const path = require('path'), fs = require('fs');
 const jsnes = require('C:/Users/chronicqazxc/comfy-tools/nes-test/node_modules/jsnes');
 const { PNG } = require('C:/Users/chronicqazxc/comfy-tools/nes-test/node_modules/pngjs');
 const root = path.join(__dirname, '..');
+const build = process.env.NES_BUILD || path.join(root, 'build');
 const shots = path.join(__dirname, 'shots'); fs.mkdirSync(shots, { recursive: true });
 function start(id, opts = {}) {
-  const rom = fs.readFileSync(path.join(root, 'build', 'barrys_big_walk.nes')).toString('binary');
+  const rom = fs.readFileSync(path.join(build, 'barrys_big_walk.nes')).toString('binary');
   const L = {};
-  for (const l of fs.readFileSync(path.join(root, 'build', 'labels.txt'), 'utf8').split('\n')) { const m = l.match(/^al ([0-9A-F]+) \._(\S+)/); if (m) L[m[2]] = parseInt(m[1], 16); }
+  for (const l of fs.readFileSync(path.join(build, 'labels.txt'), 'utf8').split('\n')) { const m = l.match(/^al ([0-9A-F]+) \._(\S+)/); if (m) L[m[2]] = parseInt(m[1], 16); }
   let fb;
   const nes = new jsnes.NES({ onFrame: b => { fb = b; }, onAudioSample: () => {} });
   nes.loadROM(rom);

@@ -27,16 +27,28 @@ Status: design for implementation. Nothing here is built yet beyond what `game.c
 
 **HUD and card:** show `WORLD W-S` (1-1 to 8-4) and the stage name.
 
-## 3. Movement metrics (derived from `game.c`)
+## 3. Movement metrics (measured by `test/feel.js`)
 
-Units in code are 1/16 px. Walk max 18 (1.125 px/f), run max 30 (1.875 px/f). Jump -76, or -84 when speed > 22. Gravity +3 while rising with A held, otherwise +6; fall cap 64. Foot probes at x+6 and x+17. Values below come from a port of that arithmetic; they were not measured in an emulator.
+Units in code are 1/16 px. Walk max 25 (1.6 px/f), run max 40 (2.5 px/f). Start: +2 per frame below 12, then +1, then +1 every other frame; turning brakes at 4. Jump -76, or -84 when speed > 32. Holding A: gravity +3 while rising fast, +2 around the top (|vy| < 12); otherwise +6. Fall cap 64.
 
 | | Walk | Run |
 |---|---|---|
-| Max jump height, A held | 58 px (3.6 tiles) | 71 px (4.4 tiles) |
-| Short hop, A tapped | 28 px | 35 px |
-| Highest ledge you can land on | 3 tiles | 4 tiles |
-| Max flat gap (theoretical) | 60 px = 3 tiles | 105 px = 6 tiles |
+| Max jump height, A held | 59 px (3.7 tiles) | 72 px (4.5 tiles) |
+| Air time / distance, flat | 50 f / 79 px | 56 f / 143 px |
+
+Game feel (all tunable in `game.c`):
+
+| Rule | Value |
+|---|---|
+| Coyote time (jump after leaving a ledge) | 6 frames |
+| Jump buffer (early A press remembered) | 7 frames |
+| Air momentum | take-off speed kept even if B is released |
+| Corner correction (head clips a plain block) | up to 5 px; question boxes are still hit |
+| Ledge assist (feet just under a step) | up to 6 px |
+| Stomp | 3 frame freeze; two enemies under him are both stomped |
+| Camera | Barry eases from x=112 to x=96 when running |
+
+The authoring limits below predate these rules and are now conservative.
 
 **Authoring limits (columns of gap), never exceed on a required path:**
 
