@@ -165,11 +165,8 @@
 
   function draw(buf) {
     var n = W * H;
-    // jsnes gives 0xRRGGBB; ImageData (little-endian) wants 0xAABBGGRR.
-    for (var i = 0; i < n; i++) {
-      var c = buf[i];
-      px[i] = 0xFF000000 | ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
-    }
+    // jsnes gives 0xBBGGRR, the byte order ImageData (little-endian) wants; only add alpha.
+    for (var i = 0; i < n; i++) px[i] = 0xFF000000 | buf[i];
     g.putImageData(img, 0, 0);
   }
 

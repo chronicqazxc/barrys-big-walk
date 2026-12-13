@@ -48,15 +48,15 @@ def soil(seed=1, dark_top=4, style='soil'):
 
 
 def grass_top(seed=0, tall=True):
-    """grass lip: rows 0-3 blades (transparent gaps), 4-9 green body, 10-15 dark soil (colour 1) so it joins the
-    soil fill below, which also uses colour 1 as its darkest.  1 dark, 2 green, 3 light green."""
+    """grass lip: rows 0-3 lit turf, 4-9 green body, 10-15 dark soil (colour 1) so it joins the soil fill below,
+    which also uses colour 1 as its darkest.  1 dark, 2 green, 3 light green.  The turf is solid from row 0 (only
+    1 px notches) so that sprites and props standing on the cell touch it."""
     c = Canvas(16, 16)
     c.rect(0, 4, 15, 15, 2)
     for x in range(16):
-        r = h32(x, 0, seed) % 7
-        top = (1 if r == 0 else 2 if r in (1, 2) else 3 if r == 3 else 4) if tall else 4
+        top = 1 if tall and h32(x, 0, seed) % 4 == 0 else 0
         for y in range(top, 4):
-            c.px(x, y, 3 if y == top or x % 2 == 0 else 2)
+            c.px(x, y, 3 if y <= 1 or x % 2 == 0 else 2)
     for x in range(16):
         c.px(x, 4, 3)
         if x % 3 != 1:
@@ -82,13 +82,8 @@ def snow_top(seed=0):
     c = Canvas(16, 16, 1)
     for x in range(16):
         d = (0, 0, 1, 1, 0, 0, 0, 1)[(x + seed) % 8]
-        c.rect(x, 2 + d, x, 9 + (x % 3 == 0), 3)
+        c.rect(x, d, x, 9 + (x % 3 == 0), 3)
         c.px(x, 10 + (x % 3 == 0) + (x % 5 == 0), 2)
-    c.rect(0, 0, 15, 1, 0)
-    for x in range(16):
-        d = (0, 0, 1, 1, 0, 0, 0, 1)[(x + seed) % 8]
-        for y in range(0, 2 + d):
-            c.px(x, y, 0)
     for x in range(1, 16, 4):
         c.px(x, 6, 2); c.px(x + 1, 6, 2)
     for y in range(11, 16):
@@ -101,7 +96,7 @@ def snow_top(seed=0):
 def sand_top(seed=0):
     c = Canvas(16, 16, 3)
     for x in range(16):
-        top = 1 + (h32(x // 3, 2, seed) % 2)
+        top = h32(x // 3, 2, seed) % 2
         for y in range(top):
             c.px(x, y, 0)
         c.px(x, top, 2) if x % 5 == 0 else None

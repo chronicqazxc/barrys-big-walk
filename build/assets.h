@@ -60,27 +60,27 @@ const unsigned char spr_roly2[4] = {99,100,101,102};
 #define DUST_TILE 103
 #define BOLT_TILE 104
 #define BUBBLE_TILE 105
-const unsigned char spr_pigeon[40] = {159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,0,0,175,176,177,178,179,180,177,178,181,182,183,184,185,186,187,188,189,190,0,0,191,192};
-const unsigned char spr_crow1[4] = {193,194,195,196};
-const unsigned char spr_crow2[4] = {197,198,199,200};
-const unsigned char spr_koi[4] = {185,186,187,188};
-const unsigned char spr_koi2[4] = {185,189,187,190};
-const unsigned char spr_jelly[4] = {177,178,179,180};
-const unsigned char spr_jelly2[4] = {181,182,183,184};
-const unsigned char spr_ember[4] = {217,218,219,220};
-const unsigned char spr_ember2[4] = {221,222,223,220};
-const unsigned char spr_squirrel[4] = {224,225,226,227};
-const unsigned char spr_squirrel2[4] = {224,225,228,229};
-const unsigned char spr_magpie[4] = {201,202,203,204};
-const unsigned char spr_magpie2[4] = {205,206,207,208};
-const unsigned char spr_burr[4] = {209,210,211,212};
-const unsigned char spr_burr2[4] = {213,214,215,216};
-const unsigned char spr_rocket[4] = {231,232,233,234};
-const unsigned char spr_plat[4] = {235,236,237,238};
+const unsigned char spr_pigeon[40] = {159,160,161,162,163,0,164,165,166,167,168,169,170,171,172,173,0,0,174,175,176,177,178,179,176,177,180,181,182,183,184,185,186,187,188,189,0,0,190,191};
+const unsigned char spr_crow1[4] = {192,193,194,195};
+const unsigned char spr_crow2[4] = {196,197,198,199};
+const unsigned char spr_koi[4] = {184,185,186,187};
+const unsigned char spr_koi2[4] = {184,188,186,189};
+const unsigned char spr_jelly[4] = {176,177,178,179};
+const unsigned char spr_jelly2[4] = {180,181,182,183};
+const unsigned char spr_ember[4] = {216,217,218,219};
+const unsigned char spr_ember2[4] = {220,221,222,219};
+const unsigned char spr_squirrel[4] = {223,224,225,226};
+const unsigned char spr_squirrel2[4] = {223,224,227,228};
+const unsigned char spr_magpie[4] = {200,201,202,203};
+const unsigned char spr_magpie2[4] = {204,205,206,207};
+const unsigned char spr_burr[4] = {208,209,210,211};
+const unsigned char spr_burr2[4] = {212,213,214,215};
+const unsigned char spr_rocket[4] = {230,231,232,233};
+const unsigned char spr_plat[4] = {234,235,236,237};
 const unsigned char spr_boss_v[64] = {0,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,0,143,144,145,146,147,133,148,135,136,137,138,139,149,141,150,0,128,129,130,131,132,133,134,135,151,152,138,139,153,154,142,0,128,129,130,131,155,156,134,135,157,158,138,139,149,141,150};
 const unsigned char spr_boss_c[48] = {128,129,130,131,132,133,134,135,136,137,138,139,140,141,140,141,128,129,130,131,132,133,134,135,136,142,143,139,140,141,140,141,128,129,130,131,132,144,145,135,136,146,147,139,0,0,0,0};
-#define SPARK_TILE 239
-#define ACORN_TILE 230
+#define SPARK_TILE 238
+#define ACORN_TILE 229
 #define NEW_SPRITES 1
 #define THEME_BURROW 8
 const unsigned int map_page[38] = {0,10,20,29,36,46,55,64,72,83,93,102,110,121,132,141,150,161,171,180,189,200,210,219,228,239,249,259,270,283,295,306,317,322,326,328,330,332};

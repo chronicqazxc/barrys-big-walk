@@ -66,15 +66,6 @@ for k in HOUSES:
 
 
 # ------------------------------------------------------------------ tilesets
-def rim(c, body=3, light=2):
-    g = c.grid()
-    for y in range(c.h):
-        for x in range(c.w):
-            if g[y][x] == body and (y == 0 or g[y - 1][x] == 0):
-                c.px(x, y, light)
-    return c
-
-
 def taper(c, margin=10, fill_frac=0.6):
     """clear the art near the left/right edges above a slope, so blocks of a band end softly"""
     W, H = c.w, c.h
@@ -88,6 +79,22 @@ def taper(c, margin=10, fill_frac=0.6):
             c.px(x, y, 0)
         if c.get(x, top) and top < H:
             pass
+    return c
+
+
+def hill(w, h):
+    """one rounded hill, w x h metatiles, sloping down to the ground at both ends: 1 outline, 2 green, 3 light"""
+    c = Canvas(w * 16, h * 16)
+    W, H = w * 16, h * 16
+    for x in range(W):
+        u = (x + 0.5) / W * 2 - 1
+        top = H - max(1, int(round((H - 1) * (1 - u * u) ** 0.8)))
+        c.rect(x, top, x, H - 1, 2)
+        prev = (x - 0.5) / W * 2 - 1
+        ptop = H - max(1, int(round((H - 1) * (1 - prev * prev) ** 0.8))) if x else H - 1
+        c.rect(x, min(top, ptop), x, max(top, ptop), 1)
+    for x, y in ((W // 2 - 9, 6), (W // 2 - 5, 4), (W // 2 - 10, 10)):
+        c.rect(x, y, x + 1, y + 2, 3)
     return c
 
 
@@ -109,7 +116,7 @@ def edge_variants(ts, base, g, pal, light=3, dark=1, top=False):
                     x0 = xs[0]
                     if top and y < 6:
                         pass
-                    c[y][0] = 0 if y < 2 and top else c[y][0]
+                    c[y][0] = 0 if y < 1 and top else c[y][0]
                     if c[y][0]:
                         c[y][0] = dark if not top or y > 9 else light
                         c[y][1] = light if c[y][1] else 0
@@ -119,11 +126,9 @@ def edge_variants(ts, base, g, pal, light=3, dark=1, top=False):
                     if c[y][14]:
                         c[y][14] = dark if y % 3 == 0 else c[y][14]
         if top and left:
-            for y in range(0, 4):
-                c[y][0] = 0
+            c[0][0] = 0
         if top and right:
-            for y in range(0, 4):
-                c[y][15] = 0
+            c[0][15] = 0
         return c
     ts[base + '_L'] = (mk(True, False), pal)
     ts[base + '_R'] = (mk(False, True), pal)
@@ -350,8 +355,9 @@ def underwater(ts, key):
     ts['FLOORF'] = (rock.grid(), 0)
     sand = Canvas(16, 16, 2)
     for x in range(16):
-        top = 1 + (h32(x // 4, 1) % 2)
-        sand.rect(x, 0, x, top - 1, 0)
+        top = h32(x // 4, 1) % 2
+        if top:
+            sand.px(x, 0, 0)
         sand.px(x, top, 3)
     for (x, y) in ((4, 8), (11, 6), (8, 12), (2, 13)):
         sand.px(x, y, 1); sand.px(x + 1, y, 3)
@@ -507,43 +513,15 @@ def sky(ts, key):
         put_piece(ts, 'CLOUD', TW.cloud_piece(3, 2), 1)
         put_piece(ts, 'CLOUDS', TW.cloud_piece(2, 1), 1)
     if key in ('PARK', 'CANOPY'):
-        put_piece(ts, 'HILLS', rim(taper(TW.hills_band(8, 3, 1), 14)), 1)
+        put_piece(ts, 'HILLBIG', hill(5, 2), 3)
+        put_piece(ts, 'HILLSMALL', hill(3, 1), 3)
         put_piece(ts, 'TREE', TW.tree_piece('round'), 3)
         put_piece(ts, 'BUSH', TW.bush_piece(), 3)
         put_piece(ts, 'LAMP', TW.lamp_piece(), 0)
         put_piece(ts, 'BENCH', TW.bench_piece(), 0)
-        if key == 'CANOPY':
-            can = Canvas(64, 96)
-            for (x, y, r) in ((8, 24, 12), (27, 13, 14), (46, 22, 12), (61, 14, 11), (-3, 14, 11), (67, 24, 12),
-                              (18, 34, 9), (38, 36, 10), (56, 38, 9), (2, 38, 8)):
-                can.ellipse((x - r, y - r, x + r, y + r), 3)
-            can.rect(0, 30, 63, 95, 3)
-            g = can.grid()
-            for y in range(96):
-                for x in range(64):
-                    if g[y][x] == 3 and (y == 0 or g[y - 1][x] == 0):
-                        can.px(x, y, 2)
-                        if x + 1 < 64 and g[y][x + 1] == 3:
-                            can.px(x + 1, y, 2)
-            for (x, y) in ((12, 50), (40, 58), (24, 70), (54, 80), (6, 86), (34, 90)):
-                can.ellipse((x - 4, y - 2, x + 4, y + 2), 2)
-                can.ellipse((x - 3, y - 1, x + 3, y + 3), 3)
-            put_piece(ts, 'FARCANOPY', can, 1)
     if key == 'RIVER':
-        tl = Canvas(128, 48)
-        for (x, y, r) in ((6, 22, 9), (18, 16, 11), (32, 22, 8), (44, 12, 12), (58, 20, 9), (70, 24, 7), (84, 14, 12),
-                          (98, 20, 10), (112, 16, 11), (124, 22, 9), (-4, 16, 10), (132, 18, 10)):
-            tl.ellipse((x - r, y - r, x + r, y + r + 2), 3)
-        tl.rect(0, 26, 127, 47, 3)
-        g = tl.grid()
-        for y in range(48):
-            for x in range(128):
-                if g[y][x] == 3 and (y == 0 or g[y - 1][x] == 0):
-                    tl.px(x, y, 2)
-        for x0 in (20, 64, 100):          # a far wooden footbridge and two willows' drooping strands
-            tl.line([(x0, 30), (x0 + 3, 44)], 2)
-        tl.rect(52, 34, 80, 35, 2); tl.line([(54, 36), (54, 44)], 2); tl.line([(78, 36), (78, 44)], 2)
-        put_piece(ts, 'TREELINE', rim(taper(tl, 12)), 1)
+        put_piece(ts, 'HILLBIG', hill(5, 2), 0)
+        put_piece(ts, 'HILLSMALL', hill(3, 1), 0)
         rd = Canvas(16, 16)
         for x, top in ((2, 3), (6, 0), (10, 5), (13, 2)):
             rd.line([(x, top + 3), (x, 15)], 1)
@@ -558,20 +536,8 @@ def sky(ts, key):
             ts['STARS%d' % i] = (TW.stars_tile(i * 7 + 1), 1)
         put_piece(ts, 'PAGODA', pagoda(), 0)
     if key == 'TEA':
-        put_piece(ts, 'MOUNT', taper(mountains(), 8), 1)
-        rows_ = Canvas(64, 32)
-        for k, y in enumerate((4, 12, 20)):
-            for x in range(-8, 72, 10):
-                xx = x + (5 if k % 2 else 0)
-                rows_.ellipse((xx, y, xx + 9, y + 8), 2)
-            for x in range(64):
-                rows_.px(x, y + 8, 1)
-        g = rows_.grid()
-        for y in range(32):
-            for x in range(64):
-                if g[y][x] == 2 and (x * 3 + y) % 9 == 0:
-                    rows_.px(x, y, 3)
-        put_piece(ts, 'TEAROWS', rows_, 3)
+        put_piece(ts, 'HILLBIG', hill(5, 2), 3)
+        put_piece(ts, 'HILLSMALL', hill(3, 1), 3)
         put_piece(ts, 'BUSH', TW.bush_piece(), 3)
         put_piece(ts, 'LAMP', stone_lantern(), 0)
     if key == 'HARBOR':
@@ -579,7 +545,8 @@ def sky(ts, key):
         put_piece(ts, 'SUN', sunset(), 1)
         put_piece(ts, 'BOLLARD', bollard(), 0)
     if key == 'SNOW':
-        put_piece(ts, 'MOUNT', taper(mountains(snow=True), 8), 1)
+        put_piece(ts, 'PEAKBIG', peak(5, 2), 1)
+        put_piece(ts, 'PEAKSMALL', peak(3, 1), 1)
         put_piece(ts, 'PINE', TW.tree_piece('pine'), 3)
         put_piece(ts, 'MOON', TW.moon_piece(True), 1)
         for i in range(4):
@@ -624,15 +591,18 @@ def pagoda():
     return c
 
 
-def mountains(snow=False):
-    c = Canvas(64, 48)
-    for (px, py, w) in ((14, 4, 30), (44, 14, 26), (64, 8, 22), (-2, 16, 20)):
-        c.poly([(px - w, 47), (px, py), (px + w, 47)], 3)
-        cap = 8
-        c.poly([(px - cap * w // 30, py + cap), (px, py), (px + cap * w // 30, py + cap)], 2)
-        if snow:
-            for x in range(px - 3, px + 4, 2):
-                c.px(x, py + cap + 1, 2)
+def peak(w, h):
+    """one snowy mountain, w x h metatiles, sloping down to the ground at both ends: 2 snow, 3 rock"""
+    c = Canvas(w * 16, h * 16)
+    W, H = w * 16, h * 16
+    cap = H // 3
+    for x in range(W):
+        u = abs((x + 0.5) / W * 2 - 1)
+        top = H - max(1, int(round((H - 1) * (1 - u))))
+        c.rect(x, top, x, H - 1, 3)
+        edge = cap + (0, 1, 2, 1)[x % 4]
+        if top < edge:
+            c.rect(x, top, x, edge - 1, 2)
     return c
 
 
@@ -986,19 +956,22 @@ def background(out, norm, m, mid, key, fam):
 
     if key in ('PARK', 'CANOPY'):
         if key == 'PARK':
-            band('HILLS', 8, 3, 7, 13)
             ground_pieces('TREE', 2, 3, 9, 13, 2)
             ground_pieces('LAMP', 1, 3, 21, 26)
             ground_pieces('BENCH', 2, 1, 36, 47)
             ground_pieces('BUSH', 2, 1, 4, 11, 5)
-        else:
-            band('FARCANOPY', 4, 6, 7, 4, avoid=False)
+            ground_pieces('HILLBIG', 5, 2, 1, 7, 2)       # after the props: a hill only fills open, level ground
+            ground_pieces('HILLSMALL', 3, 1, 4, 6, 3)
         sky_pieces('CLOUD', 3, 2, 3, 17, [1, 2, 0])
         sky_pieces('CLOUDS', 2, 1, 11, 17, [4, 1, 3])
+        if key == 'CANOPY':                           # high up: a few more clouds drift below the branches
+            sky_pieces('CLOUD', 3, 2, 8, 19, [8, 6, 9])
+            sky_pieces('CLOUDS', 2, 1, 2, 13, [10, 7, 11])
     elif key == 'RIVER':
-        band('TREELINE', 8, 3, 7, 12)
         ground_pieces('REEDS', 1, 1, 3, 5, 3)
         ground_pieces('BUSH', 2, 1, 11, 9, 4)
+        ground_pieces('HILLBIG', 5, 2, 1, 7, 2)
+        ground_pieces('HILLSMALL', 3, 1, 6, 6, 3)
         sky_pieces('CLOUD', 3, 2, 5, 23, [1, 0])
         sky_pieces('CLOUDS', 2, 1, 15, 23, [2])
     elif key == 'TEMPLE':
@@ -1007,19 +980,20 @@ def background(out, norm, m, mid, key, fam):
         sky_pieces('MOON', 2, 2, 10, 70, [1])         # moon and stars only in open sky
         scatter(['STARS0', 'STARS1', 'STARS2', 'STARS3'], range(0, 6), 18)
     elif key == 'TEA':
-        band('MOUNT', 4, 3, 6, 4)
-        band('TEAROWS', 4, 2, 9, 4)
         ground_pieces('LAMP', 1, 3, 17, 37)
         ground_pieces('BUSH', 2, 1, 6, 13, 4)
+        ground_pieces('HILLBIG', 5, 2, 1, 7, 2)
+        ground_pieces('HILLSMALL', 3, 1, 4, 6, 3)
         sky_pieces('CLOUDS', 2, 1, 5, 17, [1, 3, 2])
     elif key == 'HARBOR':
         band('DOCKS', 8, 3, 7, 11)
         ground_pieces('BOLLARD', 1, 1, 7, 9, 3)
         sky_pieces('SUN', 2, 1, 9, 80, [6])
     elif key == 'SNOW':
-        band('MOUNT', 4, 3, 7, 7)
         ground_pieces('PINE', 2, 3, 4, 7, 4)
         ground_pieces('LAMP', 1, 3, 29, 41)
+        ground_pieces('PEAKBIG', 5, 2, 1, 9, 3)
+        ground_pieces('PEAKSMALL', 3, 1, 9, 8, 3)
         sky_pieces('MOON', 2, 2, 11, 64, [1])
         scatter(['STARS0', 'STARS1', 'STARS2', 'STARS3'], range(0, 6), 16)
     elif key == 'SEA':

@@ -796,3 +796,18 @@ def frames(kind):
 def get(kind, frame=0):
     f = TABLE[kind]
     return f[frame % len(f)]
+
+
+def _stand(kind):
+    """ground walkers: move the art down over its empty bottom rows so the feet touch the floor"""
+    def pad(g):
+        return next(i for i in range(len(g)) if any(g[len(g) - 1 - i]))
+    n = min(pad(TABLE[kind][0][0]), pad(TABLE[kind][1][0]))
+    for i, (g, pal) in enumerate(TABLE[kind]):
+        k = min(n, pad(g))
+        if k:
+            TABLE[kind][i] = ([[0] * len(g[0]) for _ in range(k)] + g[:-k], pal)
+
+
+for _k in ('PIGEON', 'MOLE', 'HEDGE', 'ROLY', 'BURR'):
+    _stand(_k)
