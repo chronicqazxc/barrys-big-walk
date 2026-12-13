@@ -3,10 +3,10 @@
 #     shared by every cell, so their background must stay plain sky.  Buildings are kept lower than such cells
 #     (or the column becomes an alley); an eaten carrot then leaves sky, not a hole in a house.
 #   * Other foreground cells (lanterns, awnings, poles, fences) are composited over the skyline in their own
-#     palette.  The skyline is mostly black (colour 1 in every TEMPLE palette, bg0 colour 1 is $0F for this);
-#     its greys fall back to black and its warm windows to the palette's warm colour in those cells.
+#     palette.  The near houses are black (colour 1 in every TEMPLE palette, bg0 colour 1 is $0F for this),
+#     the far row is dark grey; greys fall back to black and its warm windows to the palette's warm colour in those cells.
 #   * Variety: buildings 1-4 columns wide, three roof styles, three heights, alleys, five window layouts,
-#     a far row with four top shapes, and up to two pagodas per map.  Nothing repeats on a short period.
+#     a grey far row with four top shapes, and up to two pagodas per map.  Nothing repeats on a short period.
 # Colour space of the art: 0 sky, 1 black, 2 dark grey (far), 3 light grey (far windows, ridges), 4 warm window.
 from paint import Canvas, h32
 
@@ -162,37 +162,24 @@ def plan(out, norm, W, seed):
 
 
 # ------------------------------------------------------------------------------------------------ art
-def _rim(c):
-    """far blocks are black like the near houses but quieter: a dark-grey rim on their top edge only"""
-    g = c.grid()
-    for x in range(16):
-        for y in range(16):
-            if g[y][x] == 1:
-                if y == 0 or g[y - 1][x] == 0 or (x > 0 and g[y][x - 1] == 0) or (x < 15 and g[y][x + 1] == 0):
-                    if y == 0 or g[y - 1][x] == 0:
-                        c.px(x, y, 2)
-                break
-    return c
-
-
 def _far_top(shape):
+    """far blocks are flat grey with a few dark windows, so the black near houses stand out in front of them"""
     c = Canvas(16, 16)
     if shape == 0:
-        c.rect(0, 6, 9, 15, 1); c.rect(10, 9, 15, 15, 1); c.px(3, 11, 2); c.px(12, 13, 2)
+        c.rect(0, 6, 9, 15, 2); c.rect(10, 9, 15, 15, 2); c.px(3, 11, 1); c.px(12, 13, 1)
     elif shape == 1:
-        c.poly([(0, 9), (8, 3), (15, 9), (15, 15), (0, 15)], 1); c.px(7, 10, 2)
+        c.poly([(0, 9), (8, 3), (15, 9), (15, 15), (0, 15)], 2); c.px(7, 10, 1)
     elif shape == 2:
-        c.rect(0, 5, 15, 15, 1); c.rect(5, 2, 8, 4, 1); c.px(4, 9, 2); c.px(11, 12, 2)
+        c.rect(0, 5, 15, 15, 2); c.rect(5, 2, 8, 4, 2); c.px(4, 9, 1); c.px(11, 12, 1)
     else:
-        c.rect(0, 9, 6, 15, 1); c.rect(7, 3, 15, 15, 1); c.px(11, 7, 2); c.px(3, 12, 2)
-    _rim(c)
+        c.rect(0, 9, 6, 15, 2); c.rect(7, 3, 15, 15, 2); c.px(11, 7, 1); c.px(3, 12, 1)
     return c.grid()
 
 
 def _far_fill(k):
-    c = Canvas(16, 16, 1)
+    c = Canvas(16, 16, 2)
     for (x, y) in (((4, 3), (11, 10)), ((8, 6), (2, 13)), ((13, 2),))[k] if k < 3 else ():
-        c.px(x, y, 2)
+        c.px(x, y, 1)
     return c.grid()
 
 
@@ -215,10 +202,10 @@ def _roof(rs, pos):
         else:                                           # flat roof with a parapet
             top = 9
         for y in range(top, 16):
-            c.px(x, y, 2 if rs != 'f' and y < 12 else 1)   # tiled roof surface in dark grey: the near houses
-        c.px(x, top, 3 if rs != 'f' else 2)                # stand out from the black far row
+            c.px(x, y, 1)                                # black like the walls, in front of the grey far row
+        c.px(x, top, 3)                                  # lit ridge
         if rs != 'f' and top + 3 < 12 and x % 3 == 0:
-            c.px(x, top + 3, 1)
+            c.px(x, top + 3, 2)
     if rs == 'h':
         if pos in ('L', 'S'):
             c.px(0, 8, 1)

@@ -48,7 +48,6 @@ sh build.sh
 ## Play on iPad / other devices on the home Wi-Fi
 `node web/serve.js` serves the game on port 8080 to the local network (it prints the URL, e.g. `http://192.168.11.17:8080/`).
 - `web/index.html` runs EmulatorJS from its CDN (same setup as `C:\Users\chronicqazxc\Developer\simulate-all`) and auto-loads `/game.nes`, which is read fresh from `build/barrys_big_walk.nes` on every request (`Cache-Control: no-store`). Workflow: `sh build.sh`, then refresh the page on the iPad.
-- `/offline.html` is an older single-file jsnes version (`web/barrys_big_walk.html`, made by `node web/make_web.js`; needs regenerating after each build).
 
 ## Editing Barry's sprite
 Barry's frames (idle, run1, run2, jump, bark, hurt; 24x16) are in `barry_sprite.json`. Edit them in the browser:
@@ -59,8 +58,8 @@ Pencil/fill/picker, undo, onion skin, live NES-colour preview with game timing, 
 
 ## License and credits
 - Game code, graphics, music: MIT (`LICENSE`).
-- The web player (`web/index.html`) loads EmulatorJS from its CDN; the offline single-file page (`web/barrys_big_walk.html`) bundles jsnes (Apache-2.0). See `THIRD_PARTY.md` and `licenses/`.
-- Online: https://chronicqazxc.github.io/barrys-big-walk/ (offline fallback: /offline.html) (deployed by `.github/workflows/pages.yml`; set Settings > Pages > Source to "GitHub Actions").
+- The web player (`web/index.html`) loads EmulatorJS from its CDN. See `THIRD_PARTY.md`.
+- Online: https://chronicqazxc.github.io/barrys-big-walk/ (deployed by `.github/workflows/pages.yml`; set Settings > Pages > Source to "GitHub Actions").
 
 ## In memory
 Barry's memorial site: https://barry.waynehsiao.app/ (linked from the start page).
