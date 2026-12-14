@@ -1495,7 +1495,6 @@ SFX_N = {
  'bump':  [8, 0x0D, 4, 0x0E, 0xFF],
  'pop':   [12, 0x02, 6, 0x03, 0xFF],
 }
-SFX_ORDER = ['jump','bone','stomp','bump','bark','power','hurt','oneup','tick','pause','pop','yelp','fall','cheat']
 
 # ---------------------------------------------------------------- emit chr.bin
 def table_bytes(t):
@@ -1583,6 +1582,8 @@ arr('title_pal', getattr(AP, 'title_pal', None) or TITLE_PAL); arr('card_pal', C
 # (the portrait is part of the title / ending nametables in CHR-ROM, see artpack.title_screens)
 H.append('#define PORT_W %d' % (PW // 8)); H.append('#define PORT_H %d' % (PH // 8))
 for k, v in SONGS.items(): arr(k, v)
+arr('sfxn_skid', [9, 0x07, 8, 0x06, 6, 0x07, 4, 0x06, 0xFF])   # skid screech: noise only, so it never cuts a jump or bark tone
+SFX_ORDER = ['jump','bone','stomp','bump','bark','power','hurt','oneup','tick','pause','pop','yelp','fall','cheat']
 for i, k in enumerate(SFX_ORDER):
     H.append('#define SFX_%s %d' % (k.upper(), i))
     arr('sfxp_%s' % k, SFX_P[k])

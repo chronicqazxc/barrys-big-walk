@@ -29,12 +29,27 @@ Status: design for implementation. Nothing here is built yet beyond what `game.c
 
 ## 3. Movement metrics (measured by `test/feel.js`)
 
-Units in code are 1/16 px. Walk max 25 (1.6 px/f), run max 40 (2.5 px/f). Start: +2 per frame below 12, then +1, then +1 every other frame; turning brakes at 4. Jump -76, or -84 when speed > 32. Holding A: gravity +3 while rising fast, +2 around the top (|vy| < 12); otherwise +6. Fall cap 64.
+Units in code are 1/16 px (`vx`), with 1/256ths of that carried in `vx_acc`. Walk max 25 (1.6 px/f), run max 40 (2.5 px/f). Jump -76, or -84 when speed > 32. Holding A: gravity +3 while rising fast, +2 around the top (|vy| < 12); otherwise +6. Fall cap 64.
+
+Inertia and friction follow the 1985 Super Mario Bros., except a shorter release slide (in 1/4096 px per frame^2):
+
+| State | Rate | From full run |
+|---|---|---|
+| Walking acceleration | 0x098 | 39 f to walk max |
+| Running acceleration | 0x0E4 | 43 f to run max |
+| Release (slide) | 0x130 | stops after 34 f, 42 px (walk: 21 f, 16 px) |
+| Skid (other direction held) | 0x1A0 | 24 f, 31 px, then he turns |
+| Air | half of the above (full acceleration below 0.75 px/f); no friction | |
+
+- The first step starts at 2 units, so a tap still moves him.
+- B released: run max is kept for 10 frames (`run_t`), so a bark does not slow him.
+- Skid: he keeps facing the old way until the speed is gone; legs-braced frame, dust and a noise screech. A bark goes the held direction.
+- A walking jump now needs about 2.5 tiles of run-up to reach walk max.
 
 | | Walk | Run |
 |---|---|---|
 | Max jump height, A held | 59 px (3.7 tiles) | 72 px (4.5 tiles) |
-| Air time / distance, flat | 50 f / 79 px | 56 f / 143 px |
+| Air time / distance, flat | 50 f / 76 px | 56 f / 142 px |
 
 Game feel (all tunable in `game.c`):
 

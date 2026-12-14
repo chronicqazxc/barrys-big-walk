@@ -56,6 +56,37 @@ for (const [name, t] of [['stone', MT.MT_STONE], ['box', MT.MT_BOXB]]) { // head
   const squashed = [0, 1].filter(i => g.mem()[g.L.o_s + i] === 1).length;
   ok(squashed === 2 && !g.rd('ouch') && !g.rd('dazed'), `double stomp (${squashed} squashed, ouch=${g.rd('ouch')} dazed=${g.rd('dazed')})`);
 }
+// ---- inertia and friction (a long clear runway, Barry on flat ground)
+function runway() {
+  const g = setup(); for (let c = C - 10; c < C + 40; c++) for (let r = 0; r < 11; r++) tile(g, c, r, MT.MT_SKY);
+  place(g, X - 90, 192); g.step([], 5); return g;
+}
+const framesUntil = (g, keys, pred) => { let f = 0; while (!pred() && f < 200) { g.step(keys); f++; } return f; };
+for (const [name, keys, top, loF, hiF] of [['walk', ['R'], 25, 34, 46], ['run', ['R', 'B'], 40, 38, 52]]) {
+  const g = runway(); const up = framesUntil(g, keys, () => vx(g) >= top);
+  const x0 = x(g); const slide = framesUntil(g, [], () => vx(g) === 0);
+  console.log(`${name}: top speed after ${up} frames, slides ${x(g) - x0} px in ${slide} frames when let go`);
+  ok(up >= loF && up <= hiF && slide >= top * 0.7 && slide <= top, `${name} inertia (up=${up} slide=${slide})`);
+}
+{ // skid: keeps facing the old way until the speed is gone, then turns
+  const g = runway(); g.step(['R', 'B'], 60); const x0 = x(g);
+  g.step(['L', 'B'], 3); g.step([], 1); const mid = g.rd('facing'); g.step(['L', 'B'], 2);
+  ok(mid === 0 && g.rd('skid') === 1, `skidding (facing=${mid} skid=${g.rd('skid')})`);
+  const f = 5 + framesUntil(g, ['L', 'B'], () => vx(g) <= 0); const far = x(g) - x0; g.step(['L', 'B'], 3);
+  console.log(`skid: ${f} frames and ${far} px before he turns`);
+  ok(f >= 18 && f <= 30 && g.rd('facing') === 1 && vx(g) < 0, `skid turn (frames=${f} facing=${g.rd('facing')})`);
+}
+{ // letting go of B keeps the running speed for 10 frames (time to bark), then he slows to a walk
+  const g = runway(); g.step(['R', 'B'], 60); g.step(['R'], 9); const held = vx(g);
+  g.step(['R'], 40);
+  ok(held === 40 && vx(g) === 25, `run timer (after 9 frames ${held}, later ${vx(g)})`);
+}
+{ // in the air the pull is halved and nothing slows him
+  const g = runway(); g.step(['R', 'B'], 60); g.step(['R', 'B', 'A'], 2); g.step(['A'], 10); const kept = vx(g);
+  g.step(['L', 'A'], 10); const air = 40 - vx(g);
+  const g2 = runway(); g2.step(['R', 'B'], 60); g2.step(['L', 'B'], 10); const ground = 40 - vx(g2);
+  ok(kept === 40 && air * 2 <= ground + 3 && air > 4, `air control (kept=${kept} air=${air} ground=${ground})`);
+}
 // ---- jump numbers (printed, so level limits can be compared)
 for (const [name, keys, warm] of [['standing', [], 0], ['walking', ['R'], 30], ['running', ['R', 'B'], 62]]) {
   const g = setup(); for (let c = C; c < C + 40; c++) for (let r = 0; r < 11; r++) tile(g, c, r, MT.MT_SKY);

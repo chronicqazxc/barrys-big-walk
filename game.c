@@ -92,6 +92,16 @@ unsigned char ouch, dazed, falling;
 #define CORNER 5
 unsigned char coyote, jbuf, hitstop, cam_lead, dust_t, dust_y;
 unsigned int dust_x;
+/* inertia: vx is in 1/16 px; vx_acc carries 1/256ths of that, so the rates below are in 1/4096 px per frame^2
+   (the numbers of the 1985 original). run_t keeps the running top speed for a moment after B is let go
+   (so a bark does not slow him); skid = he is braking to turn round. */
+#define ACC_WALK 0x98
+#define ACC_RUN  0xE4
+#define FRICT    0x30   /* no direction held: 1 whole unit + this (0x130), a shorter slide than the original 0xD0 */
+#define BRAKE    0xA0   /* the other direction held: 1 whole unit + this (0x1A0); 0xD0 in the air */
+#define RUN_HOLD 10
+unsigned char vx_acc, run_t, skid;
+signed char maxv;          /* top running speed this frame */
 unsigned char build_half;
 /* balloon rescue: pstate 3 = caught after a fall and carried up, 4 = lowered back at the restart point.
    rig = balloons + strings + basket, drawn at screen position (rig_x, rig_y) = Barry's top-left. */
@@ -1029,24 +1039,51 @@ unsigned char corner(unsigned char t1, unsigned char t2) {
     ux = x; px = x << 4;
     return 1;
 }
-#pragma codesize (push, 200)
+/* rate is in 1/256 of a vx unit: returns 1 when the fraction carries into a whole unit */
+unsigned char sub_step(unsigned char rate) {
+    vx_acc += rate;
+    return vx_acc < rate;
+}
+/* momentum: he takes a while to reach top speed, slides on when let go, and must skid to a stop before turning.
+   In the air the rates are halved (except the first, slow steps) and nothing slows him. */
+void run_physics(void) {
+    static signed char v;
+    static unsigned char moving, left, air, was, rate;
+    was = skid; skid = 0;
+    air = !on_ground && !(lv_flags & F_SWIM);
+    moving = pad & (PAD_LEFT | PAD_RIGHT);
+    left = moving ? (pad & PAD_LEFT) != 0 : vx < 0;
+    v = left ? -vx : vx;                     /* speed toward the held (or current) direction */
+    if (!moving) {
+        if (on_ground && v) { v -= 1 + sub_step(FRICT); if (v < 0) v = 0; }
+    } else if (v < 0) {
+        v += air ? sub_step(0xD0) : 1 + sub_step(BRAKE);
+        if (v > 0) v = 0;
+        if (on_ground && v < -8) skid = 1;
+    } else {
+        facing = left;                       /* he only turns once the old speed is gone */
+        if (v < maxv) {
+            rate = maxv > 25 ? ACC_RUN : ACC_WALK;
+            if (air && v >= 12) rate >>= 1;
+            if (v < 2) v = 2;
+            v += sub_step(rate);
+        } else if (!air && v > maxv) --v;   /* in the air the take-off speed is kept, B or not */
+    }
+    vx = left ? -v : v;
+    if (skid) {
+        if (!was) sn_p = sfxn_skid;
+        if (!(frame_cnt & 3)) dust();
+    }
+}
+#pragma codesize (push, 100)
 void player_update(void) {
-    static unsigned char maxv, t1, t2, col, row, n, swim;
+    static unsigned char t1, t2, col, row, n, swim;
     static unsigned int cx, ox;
     static int feet;
     swim = lv_flags & F_SWIM;
-    maxv = swim ? 14 : (pad & PAD_B) ? 40 : 25;     /* about 2.5 and 1.6 px per frame */
-    t1 = vx < 0 ? -vx : vx;
-    if (!on_ground && !swim && t1 > maxv) maxv = t1;   /* in the air the take-off speed is kept, B or not */
-    /* quick first step, then walk, then run; turning round brakes hard */
-    if (pad & PAD_LEFT) { facing = 1; if (vx > -(signed char)maxv) vx -= (vx > 0) ? 4 : (vx > -12) ? 2 : (vx > -25) ? 1 : (frame_cnt & 1); }
-    else if (pad & PAD_RIGHT) { facing = 0; if (vx < (signed char)maxv) vx += (vx < 0) ? 4 : (vx < 12) ? 2 : (vx < 25) ? 1 : (frame_cnt & 1); }
-    else if (on_ground) {
-        if (vx > 0) { vx -= 2; if (vx < 0) vx = 0; }
-        else if (vx < 0) { vx += 2; if (vx > 0) vx = 0; }
-    }
-    if (vx > (signed char)maxv) --vx;
-    if (vx < -(signed char)maxv) ++vx;
+    if (pad & PAD_B) run_t = RUN_HOLD; else if (run_t) --run_t;
+    maxv = swim ? 14 : run_t ? 40 : 25;     /* about 2.5 and 1.6 px per frame */
+    run_physics();
     if (swim) {                                   /* doggy paddle: every A press is a stroke upward */
         if (pad_new & PAD_A) { vy = -28; on_ground = 0; sfx(SFX_JUMP); }
         if (++vy > 16) vy = 16;
@@ -1059,10 +1096,10 @@ void player_update(void) {
         /* holding A: a floatier rise and a short hang at the top; letting go drops him */
         if ((pad & PAD_A) && vy < 12) vy += (vy < -12) ? 3 : 2; else vy += 6;
         if (vy > 64) vy = 64;
-        if (on_ground && (frame_cnt & 3) == 0 && ((vx > 20 && (pad & PAD_LEFT)) || (vx < -20 && (pad & PAD_RIGHT)))) dust();
     }
     if (bark_cd) --bark_cd;
     if ((pad_new & PAD_B) && !bark_cd && powered == 2) {   /* bark wave only with the duck */
+        if (pad & (PAD_LEFT | PAD_RIGHT)) facing = (pad & PAD_LEFT) != 0;   /* a bark goes where he is steering, even mid-skid */
         k = spawn_obj(O_BARK, facing ? (px >> 4) - 10 : (px >> 4) + 18, (py >> 4));
         if (k != 0xFF) { o_vx[k] = facing ? -4 : 4; bark_cd = 24; sfx(SFX_BARK); }
     }
@@ -1228,6 +1265,7 @@ void draw_player(void) {
     sy = py >> 4;
     if ((lv_flags & F_SWIM) && vy < 0) f = (frame_cnt & 8) ? 0 : (frame_cnt & 16) ? 2 : 1;   /* a swim stroke: legs paddle */
     else if (!on_ground) f = (lv_flags & F_SWIM) ? 0 : 3;   /* sinking in water: relaxed, legs still */
+    else if (skid) f = 1;                             /* skid: legs braced, still facing the old way */
     else if (vx) f = (anim & 0x40) ? 0 : (anim & 0x80) ? 2 : 1;
     else f = 0;
     if (pstate == 0 && bark_cd > 12) f = 4;          /* bark frame for the first 12 frames after B */
@@ -1271,7 +1309,7 @@ void load_level(void) {
     cam_x = (unsigned int)cam_col << 4;
     px = (cam_x + 40) << 4; py = 192 << 4; vx = 0; vy = 0; ux = cam_x + 40; y = 192;
     facing = 0; inv = 0; bark_cd = 0; pstate = 0; ptimer = 0; on_ground = 1; anim = 0; ouch = 0; dazed = 0; falling = 0;
-    coyote = 0; jbuf = 0; hitstop = 0; dust_t = 0; cam_lead = 112;
+    coyote = 0; jbuf = 0; hitstop = 0; dust_t = 0; cam_lead = 112; run_t = 0; skid = 0;
     rider = 0xFF; boss_down = 0; boss_flash = 0; boss_timer = 0; sky_pending = 0;
     for (gate_i = 0; gate_i < n_gate && lv_gate[gate_i << 1] <= cam_col; ++gate_i) ;
     time_tick = 0; hud_dirty = 7;
