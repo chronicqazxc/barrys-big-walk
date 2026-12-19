@@ -19,7 +19,7 @@ jobs:
         run: |
           mkdir _site
           cp web/index.html web/barry.jpg _site/
-          cp build/barrys_big_walk.nes _site/game.nes
+          cp release/barrys_big_walk.nes _site/game.nes
           cp LICENSE THIRD_PARTY.md _site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

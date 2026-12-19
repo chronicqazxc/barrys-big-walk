@@ -1477,10 +1477,12 @@ void card(void) {
 }
 #pragma codesize (pop)
 /* after a game over the title also offers to continue at the world reached (SELECT switches) */
+#ifdef RELEASE
 void menu_marks(void) {
     vb_begin(0x2000 + (18 << 5) + 6, 1); vb_byte(want_cont ? '-' : ' ');
     vb_begin(0x2000 + (19 << 5) + 6, 1); vb_byte(want_cont ? ' ' : '-');
 }
+#endif
 /* title / ending: a whole nametable (tiles + attributes, 1 KB) stored in CHR-ROM, background from the title set */
 void screen_nt(unsigned char unit) {
     unsigned char* p;
@@ -1496,25 +1498,56 @@ void screen_nt(unsigned char unit) {
 void title_sprites(unsigned char x, unsigned char f, unsigned char cx) {
     oam_i = 4; draw_barry_at(x, 211, f, 0, 0); draw_meta(cx, 211, spr_bone_it, 2, 3); finish_oam();
 }
+/* Two builds (build.sh): the public one (-D RELEASE) ends after stage 1-1; the local one has all 32 stages and a
+   stage picker on the title (in place of CONTINUE): LEFT/RIGHT = stage, UP/DOWN = world.  The cheat code's
+   presses cancel out. */
+#ifdef RELEASE
+#define LAST_LV 1
+#else
+#define LAST_LV 32
+unsigned char pick;                        /* 0..31, the stage START begins at (0 = 1-1 or CONTINUE) */
+void pick_label(void) {
+    static unsigned char n;
+    vb_begin(0x2000 + (16 << 5) + 11, 9);
+    for (n = 0; n < 6; ++n) vb_byte("STAGE "[n]);
+    vb_byte('1' + (pick >> 2)); vb_byte('-'); vb_byte('1' + (pick & 3));
+}
+#endif
 void title(void) {
     unsigned char blink = 0;
     screen_nt(NT_TITLE_UNIT);
     title_sprites(12, 1, 224);
+#ifdef RELEASE
     want_cont = has_cont;
     if (has_cont) {
         put_str(0x2000 + (18 << 5) + 8, "CONTINUE WORLD "); PPUDATA = '1' + cont_w;
         put_str(0x2000 + (19 << 5) + 8, "NEW GAME");
         vram_adr(0x2000 + (18 << 5) + 6); PPUDATA = '-';
     }
+#endif
     if (cheat) center_str(20, "CHEAT ON");
     scroll_lo = 0; scroll_hi = 0;
     ppu_on();
     music_play(mus_main_p, mus_main_t);
+#ifndef RELEASE
+    pick_label();
+#endif
     cheat_i = 0;
     while (1) {
         frame();
         if (pad_new & PAD_START) break;
+#ifndef RELEASE
+        if (pad_new & (PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN)) {
+            if (pad_new & PAD_RIGHT) ++pick;
+            else if (pad_new & PAD_LEFT) --pick;
+            else if (pad_new & PAD_DOWN) pick += 4;
+            else pick -= 4;
+            pick &= 31; pick_label(); sfx(SFX_TICK);
+        }
+#endif
+#ifdef RELEASE
         if (has_cont && (pad_new & PAD_SELECT)) { want_cont ^= 1; menu_marks(); sfx(SFX_TICK); continue; }
+#endif
         if (pad_new && !cheat) {                 /* cheat code: a wrong button restarts the sequence */
             if (pad_new == cheat_seq[cheat_i]) ++cheat_i;
             else if (pad_new == PAD_UP) { if (cheat_i != 2) cheat_i = 1; }   /* UP UP UP still counts as UP UP */
@@ -1564,7 +1597,13 @@ void main(void) {
     PPUCTRL = 0x88;
     while (1) {
         title();
-        lives = 3; cur_lv = want_cont ? (cont_w << 2) : 0; bones = 0; powered = cheat ? 2 : 0;
+#ifdef RELEASE
+        cur_lv = want_cont ? (cont_w << 2) : 0;
+#else
+        cur_lv = pick;                     /* the picker takes the place of CONTINUE */
+#endif
+        lives = 3;
+        bones = 0; powered = cheat ? 2 : 0;
         for (k = 0; k < 6; ++k) score[k] = 0;
         new_stage();
         card();
@@ -1581,12 +1620,18 @@ void main(void) {
                     start_col = b_col; r = play_level(2);
                 }
             } else if (r == 2) {                    /* rescued: costs a life, back to the checkpoint */
-                if (!--lives) { has_cont = 1; cont_w = cur_lv >> 2; powered = 0; game_over(); break; }
+                if (!--lives) {
+                    has_cont = 1; cont_w = cur_lv >> 2;
+#ifndef RELEASE
+                    pick = cur_lv & 0x1C;  /* the title offers the world he reached */
+#endif
+                    powered = 0; game_over(); break;
+                }
                 powered = cheat ? 2 : 0;           /* equipment is lost; the cheat gives the duck back */
                 cur_map = base_map; start_col = cp_col; keep_time = 0;
                 card(); r = play_level(1);
             } else {                                /* stage cleared */
-                if (++cur_lv == 32) { has_cont = 0; ending(); break; }
+                if (++cur_lv == LAST_LV) { has_cont = 0; ending(); break; }
                 new_stage(); card(); r = play_level(0);
             }
         }

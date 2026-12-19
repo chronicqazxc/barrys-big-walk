@@ -44,6 +44,9 @@ A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an orig
 ```sh
 sh build.sh
 ```
+This builds two ROMs:
+- `build/barrys_big_walk.nes` (local development, served by `node web/serve.js`): all 32 stages, with a stage picker on the title (LEFT/RIGHT stage, UP/DOWN world) in place of the CONTINUE menu.
+- `release/barrys_big_walk.nes` (the public website): stage 1-1 only; clearing it shows the ending.
 
 ## Play on iPad / other devices on the home Wi-Fi
 `node web/serve.js` serves the game on port 8080 to the local network (it prints the URL, e.g. `http://192.168.11.17:8080/`).
@@ -59,7 +62,7 @@ Pencil/fill/picker, undo, onion skin, live NES-colour preview with game timing, 
 ## License and credits
 - Game code, graphics, music: MIT (`LICENSE`).
 - The web player (`web/index.html`) loads EmulatorJS from its CDN. See `THIRD_PARTY.md`.
-- Online: https://chronicqazxc.github.io/barrys-big-walk/ (deployed by `.github/workflows/pages.yml`; set Settings > Pages > Source to "GitHub Actions").
+- Online: https://chronicqazxc.github.io/barrys-big-walk/ (stage 1-1 only; deployed by `.github/workflows/pages.yml` from `release/`; set Settings > Pages > Source to "GitHub Actions").
 
 ## In memory
 Barry's memorial site: https://barry.waynehsiao.app/ (linked from the start page).
