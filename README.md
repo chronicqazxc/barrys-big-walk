@@ -1,5 +1,7 @@
 # Barry's Big Walk (NES)
 
+**The website now runs the new game in `v2/`** (stage 1-1 and its secret room; `sh v2/build.sh`, then copy `v2/build/barrys_big_walk.nes` to `v2/release/`). The rest of this file describes the earlier game.
+
 A homebrew NES platformer starring Barry, the Jack Russell Terrier. It's an original game in the classic side-scrolling style (run, jump, stomp, blocks with prizes), not a copy of any existing game.
 
 **ROM:** `build/barrys_big_walk.nes` (iNES, mapper 4 / MMC3: 128 KB PRG, 128 KB CHR, 8 KB work RAM, vertical mirroring). Runs in common NES emulators (Mesen, FCEUX, Nestopia, RetroArch); on a flash cart it needs MMC3 support (not tried on hardware).
@@ -62,7 +64,7 @@ Pencil/fill/picker, undo, onion skin, live NES-colour preview with game timing, 
 ## License and credits
 - Game code, graphics, music: MIT (`LICENSE`).
 - The web player (`web/index.html`) loads EmulatorJS from its CDN. See `THIRD_PARTY.md`.
-- Online: https://chronicqazxc.github.io/barrys-big-walk/ (stage 1-1 only; deployed by `.github/workflows/pages.yml` from `release/`; set Settings > Pages > Source to "GitHub Actions").
+- Online: https://chronicqazxc.github.io/barrys-big-walk/ (the new game in `v2/`, stage 1-1 only; deployed by `.github/workflows/pages.yml` from `v2/release/`; set Settings > Pages > Source to "GitHub Actions").
 
 ## In memory
 Barry's memorial site: https://barry.waynehsiao.app/ (linked from the start page).

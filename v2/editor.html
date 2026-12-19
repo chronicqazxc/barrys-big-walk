@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Barry game editor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px system-ui,sans-serif;background:#1b1d23;color:#e6e6e6;display:flex;flex-direction:column;height:100vh}
+header{display:flex;gap:8px;align-items:center;padding:6px 10px;background:#262a33;border-bottom:1px solid #000;flex-wrap:wrap}
+header h1{font-size:14px;margin:0 10px 0 0}
+button,select,input{font:inherit}
+button{background:#3a4050;color:#eee;border:1px solid #555d70;border-radius:4px;padding:4px 10px;cursor:pointer}
+button:hover{background:#4a5167}button.on{background:#2f6fd0;border-color:#79a8f5}
+button.primary{background:#2c8a4b;border-color:#64c585}
+.tab.on{background:#2f6fd0}
+#status{margin-left:auto;color:#aab;max-width:48vw;white-space:pre-wrap;font-size:12px}
+#status.err{color:#ff8a80}
+main{flex:1;display:none;min-height:0}
+main.on{display:flex}
+aside{width:210px;overflow:auto;padding:8px;background:#22252d;border-right:1px solid #000;flex:none}
+aside h3{margin:10px 0 4px;font-size:11px;text-transform:uppercase;color:#8d94a8;letter-spacing:.05em}
+aside h3:first-child{margin-top:0}
+.tool{display:flex;align-items:center;gap:6px;width:100%;margin:2px 0;text-align:left}
+.tool canvas{width:20px;height:20px;image-rendering:pixelated;background:#7ac;border-radius:2px;flex:none}
+#lvwrap{flex:1;overflow:auto;background:#0d0e11;position:relative}
+#lv{image-rendering:pixelated;display:block;cursor:crosshair}
+.list{width:230px;overflow:auto;background:#22252d;border-right:1px solid #000;flex:none;padding:6px}
+.item{display:flex;align-items:center;gap:8px;padding:4px;border-radius:4px;cursor:pointer}
+.item:hover{background:#2e3340}.item.on{background:#2f6fd0}
+.item canvas{image-rendering:pixelated;background:#7ac;width:40px;height:40px;object-fit:contain;flex:none;border-radius:2px}
+.item small{color:#9aa}
+.ed{flex:1;overflow:auto;padding:12px}
+.sw{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 2px;margin:2px;border:2px solid transparent;border-radius:4px;cursor:pointer;background:#2b2f3a}
+.sw.on{border-color:#fff}.sw i{width:20px;height:20px;border:1px solid #000;display:block}
+canvas.px{image-rendering:pixelated;cursor:crosshair;border:1px solid #000;background:repeating-conic-gradient(#8a8a8a 0 25%,#6d6d6d 0 50%) 0 0/16px 16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.help{color:#8d94a8;font-size:12px;margin:6px 0}
+kbd{background:#333;border:1px solid #555;border-radius:3px;padding:0 4px}
+</style></head><body>
+<header>
+ <h1>Barry game editor</h1>
+ <a href="/art" style="color:#9cf;font-weight:600">Art editor (pixels) →</a>
+ <button id="save" class="primary">Save</button>
+ <button id="reload">Reload from disk</button>
+ <button id="build">Save + Build ROM</button>
+ <a href="http://127.0.0.1:8767/" target="_blank" style="color:#9cf">Barry's sprite editor</a>
+ <a href="http://127.0.0.1:8080/" target="_blank" style="color:#9cf">Play</a>
+ <div id="status"></div>
+</header>
+
+<main id="level" class="on">
+ <aside>
+  <div class="row" style="margin-top:0"><label>Map <select id="mapsel"></select></label></div>
+  <div class="row"><label>Zoom <select id="zoom"><option>1</option><option selected>2</option><option>3</option></select></label>
+   <label><input type="checkbox" id="grid" checked> grid</label></div>
+  <h3>Tiles</h3><div id="tiles"></div>
+  <h3>Enemies</h3><div id="enemies"></div>
+  <h3>Structures</h3><div id="structs"></div>
+  <label class="help"><input type="checkbox" id="mole"> mailbox has a mole</label>
+  <h3>Scenery</h3>
+  <select id="scpart" style="width:100%"></select>
+  <button class="tool" data-tool="scplace" style="margin-top:4px">Place scenery</button>
+  <button class="tool" data-tool="scmove">Move / delete scenery</button>
+  <div class="help">Move tool: click a piece, drag to move (snaps to 8 px, hold <kbd>Alt</kbd> for 1 px), <kbd>Del</kbd> deletes, arrows nudge.</div>
+  <h3>Other</h3><div id="others"></div>
+  <div class="help"><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo. Pit edge shading and the HUD are added by the game build, not shown here. Rows 11-12 (ground) are painted together.</div>
+  <div id="cellinfo" class="help"></div>
+ </aside>
+ <div id="lvwrap"><canvas id="lv"></canvas></div>
+</main>
+
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (t, p = {}, kids = []) => { const e = Object.assign(document.createElement(t), p); kids.forEach(k => e.append(k)); return e; };
+let D = null;                      // all data from the server
+const dirty = { level: new Set(), parts: new Set(), sprites: new Set() };
+function status(msg, err) { const s = $('#status'); s.textContent = msg; s.className = err ? 'err' : ''; }
+function nesCss(i) { return '#' + D.nes[i]; }
+function markDirty() { const n = dirty.level.size + dirty.parts.size + dirty.sprites.size; $('#save').textContent = n ? 'Save (' + n + ' changed)' : 'Save'; }
+
+// ------------------------------------------------------------------ pictures
+const imgCache = new Map();
+function pic(rows, colorOf) {              // rows of letters -> offscreen canvas (cached by content)
+  const key = rows.join('|') + JSON.stringify(colorOf);
+  let c = imgCache.get(key); if (c) return c;
+  c = el('canvas'); c.width = rows[0].length; c.height = rows.length;
+  const g = c.getContext('2d');
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { const col = colorOf[ch]; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } }));
+  if (imgCache.size > 4000) imgCache.clear();
+  imgCache.set(key, c); return c;
+}
+function partColors() { const o = {}; for (const [k, v] of Object.entries(D.palette)) o[k] = nesCss(v); return o; }
+function sprColors(group) { const o = {}; for (const [k, v] of Object.entries(D.sprites.groups[group].colors)) o[k] = nesCss(v); return o; }
+const partPic = n => pic(D.parts[n], partColors());
+const sprPic = n => pic(D.sprites.sprites[n].rows, sprColors(D.sprites.sprites[n].group));
+function thumb(cv, src) { cv.width = src.width; cv.height = src.height; const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(src, 0, 0); }
+
+// ------------------------------------------------------------------ Level tab
+const TILE_TOOLS = [['SKY', '.', 'Sky / erase'], ['GRASS', 'g', 'Ground'], ['BRICK', 'S', 'Brick'], ['STONE', 'R', 'Stone'], ['BOXB', '?', 'Box (carrot)'], ['BOXT', 'T', 'Box (treat)'],
+  ['MULTI', 'M', 'Multi-carrot brick'], ['BALLB', 'B', 'Tennis ball box'], ['HIDGOLD', 'X', 'Hidden golden carrot'], ['HIDDEN', 'H', 'Hidden block'], ['BONE', 'o', 'Carrot'], ['USED', 'U', 'Used box'], ['BELL', 'L', 'Bell'], ['GAP', 'x', 'Gap (solid, invisible)']];
+const TILE_PART = { GRASS: 'grass', BRICK: 'brick', MULTI: 'brick', STONE: 'stone', BOXB: 'paw_box', BOXT: 'paw_box', BALLB: 'paw_box', USED: 'used_box', BONE: 'carrot', BELL: 'bell' };
+const ENEMY_TOOLS = [[1, 'pigeon_walk1', 'Pigeon (walks)'], [2, 'pigeon_fly1', 'Flying pigeon'], [3, 'hedgehog_walk1', 'Hedgehog (kick it)'], [4, 'mole', 'Mole']];
+let mid = '1-1', tool = 'tile:g', selSc = -1, lvHist = [];
+const L = () => D.levels[mid];
+const nameOf = ch => Object.entries(L().legend).find(([, v]) => v === ch)[0];
+
+function toolBtn(host, id, label, canvasSrc) {
+  const b = el('button', { className: 'tool' }); b.dataset.tool = id;
+  if (canvasSrc) { const cv = el('canvas'); thumb(cv, canvasSrc); b.append(cv); }
+  b.append(label); b.onclick = () => { tool = id; markTools(); }; host.append(b);
+}
+function markTools() { document.querySelectorAll('#level [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === tool)); }
+function buildTools() {
+  for (const id of ['tiles', 'enemies', 'structs', 'others']) $('#' + id).textContent = '';
+  for (const [n, ch, label] of TILE_TOOLS) toolBtn($('#tiles'), 'tile:' + ch, label, TILE_PART[n] ? partPic(TILE_PART[n]) : null);
+  for (const [t, sp, label] of ENEMY_TOOLS) toolBtn($('#enemies'), 'enemy:' + t, label, sprPic(sp));
+  toolBtn($('#enemies'), 'enemyerase', 'Remove enemy');
+  toolBtn($('#structs'), 'mailbox:2', 'Mailbox, 2 high', partPic('mailbox_h2'));
+  toolBtn($('#structs'), 'mailbox:3', 'Mailbox, 3 high', partPic('mailbox_h3'));
+  toolBtn($('#others'), 'goal', 'Set goal (doghouse) column');
+  const sc = $('#scpart'); if (!sc.options.length) Object.keys(D.parts).filter(n => !D.fixed[n]).forEach(n => sc.append(el('option', { textContent: n })));
+  markTools();
+}
+function pushHist() { lvHist.push(JSON.stringify(L())); if (lvHist.length > 80) lvHist.shift(); }
+function undoLevel() { const s = lvHist.pop(); if (!s) return; D.levels[mid] = JSON.parse(s); dirty.level.add(mid); markDirty(); drawLevel(); }
+function changed() { dirty.level.add(mid); markDirty(); drawLevel(); }
+
+function cellAt(e) { const cv = $('#lv'), r = cv.getBoundingClientRect(), z = r.width / cv.width; const x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z; return { x, y, c: Math.floor(x / 16), r: Math.floor((y - 32) / 16) }; }
+function setCell(c, r, ch) { const l = L(); if (c < 0 || c >= l.w || r < 0 || r >= 13) return; const row = l.rows[r]; l.rows[r] = row.slice(0, c) + ch + row.slice(c + 1); }
+function removeMailboxAt(c, r) {
+  const l = L(); const i = l.mailboxes.findIndex(([mc, h]) => (c === mc || c === mc + 1) && r >= 11 - h && r < 11); if (i < 0) return false;
+  const [mc, h] = l.mailboxes[i]; l.mailboxes.splice(i, 1);
+  for (let x = mc; x < mc + 2; x++) for (let y = 11 - h; y < 11; y++) setCell(x, y, '.');
+  l.objs = l.objs.filter(o => !(o[2] === 4 && o[0] === mc && o[1] === 11 - h)); return true;
+}
+function applyTool(e, first) {
+  const { x, y, c, r } = cellAt(e), l = L(); const [kind, arg] = tool.split(':');
+  if (c < 0 || c >= l.w) return;
+  if (kind === 'tile') {
+    if (r < 0 || r > 12) return;
+    if (l.rows[r][c] === 'P') removeMailboxAt(c, r);
+    const pair = (arg === 'g' || arg === '.') && (r === 11 || r === 12);
+    if (pair) { setCell(c, 11, arg); setCell(c, 12, arg); } else setCell(c, r, arg);
+    changed();
+  } else if (kind === 'enemy' && first) {
+    if (r < 0 || r > 12) return; l.objs = l.objs.filter(o => !(o[0] === c && o[1] === r)); l.objs.push([c, r, +arg, 0]); l.objs.sort((a, b) => a[0] - b[0] || a[1] - b[1]); changed();
+  } else if (kind === 'enemyerase') {
+    const n = l.objs.length; l.objs = l.objs.filter(o => !(o[0] === c && o[1] === r)); if (l.objs.length !== n) changed();
+  } else if (kind === 'mailbox' && first) {
+    const h = +arg; if (c > l.w - 2) return; removeMailboxAt(c, 11 - 1); removeMailboxAt(c + 1, 10);
+    for (let xx = c; xx < c + 2; xx++) for (let yy = 11 - h; yy < 11; yy++) setCell(xx, yy, 'P');
+    l.mailboxes.push([c, h]); l.mailboxes.sort((a, b) => a[0] - b[0]);
+    if ($('#mole').checked) l.objs.push([c, 11 - h, 4, 0]); l.objs.sort((a, b) => a[0] - b[0] || a[1] - b[1]); changed();
+  } else if (kind === 'goal' && first) {
+    const old = l.goal; l.goal = c; for (const s of l.scenery) if (s[0] === 'doghouse') s[1] += (c - old) * 16; changed();
+  } else if (kind === 'scplace' && first) {
+    const n = $('#scpart').value, p = D.parts[n]; const sx = e.altKey ? Math.round(x - p[0].length / 2) : Math.round((x - p[0].length / 2) / 8) * 8, sy = e.altKey ? Math.round(y - p.length / 2) : Math.round((y - p.length / 2) / 8) * 8;
+    l.scenery.push([n, sx, sy]); selSc = l.scenery.length - 1; tool = 'scmove'; markTools(); changed();
+  } else if (kind === 'scmove' && first) {
+    selSc = -1; for (let i = l.scenery.length - 1; i >= 0; i--) { const [n, sx, sy] = l.scenery[i], p = D.parts[n]; if (x >= sx && x < sx + p[0].length && y >= sy && y < sy + p.length) { selSc = i; break; } }
+    drag = selSc >= 0 ? { ox: x - l.scenery[selSc][1], oy: y - l.scenery[selSc][2] } : null; drawLevel();
+  }
+}
+let painting = false, drag = null;
+function lvDown(e) {
+  e.preventDefault(); pushHist(); const [kind] = tool.split(':');
+  applyTool(e, true); painting = ['tile', 'enemyerase'].includes(kind);
+  if (!painting && !drag) lvHist.pop();
+}
+function lvMove(e) {
+  const { c, r } = cellAt(e); const l = L();
+  $('#cellinfo').textContent = c >= 0 && c < l.w && r >= 0 && r < 13 ? 'column ' + c + ', row ' + r + ' · ' + nameOf(l.rows[r][c]) : '';
+  if (painting) applyTool(e, false);
+  else if (drag && selSc >= 0) { const { x, y } = cellAt(e); const s = l.scenery[selSc], f = e.altKey ? 1 : 8; s[1] = Math.round((x - drag.ox) / f) * f; s[2] = Math.round((y - drag.oy) / f) * f; changed(); }
+}
+window.addEventListener('mouseup', () => { painting = false; drag = null; });
+window.addEventListener('keydown', e => {
+  if (!$('#level').classList.contains('on') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undoLevel(); return; }
+  const l = L(); if (selSc < 0 || !l.scenery[selSc]) return;
+  if (e.key === 'Delete') { pushHist(); l.scenery.splice(selSc, 1); selSc = -1; changed(); }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (d) { e.preventDefault(); pushHist(); const f = e.shiftKey ? 8 : 1; l.scenery[selSc][1] += d[0] * f; l.scenery[selSc][2] += d[1] * f; changed(); }
+});
+
+function drawLevel() {
+  if (!D) return; const l = L(), cv = $('#lv'), W = l.w * 16;
+  if (cv.width !== W) { cv.width = W; cv.height = 240; }
+  const z = +$('#zoom').value; cv.style.width = W * z + 'px'; cv.style.height = 240 * z + 'px';
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  const sky = l.theme === 0 ? nesCss(0x21) : nesCss(0x0F);
+  g.fillStyle = sky; g.fillRect(0, 0, W, 240);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, W, 32); g.fillStyle = '#fff8'; g.font = '10px monospace'; g.fillText('HUD', 4, 12);
+  for (const [n, x, y] of l.scenery) if (D.parts[n]) g.drawImage(partPic(n), x, y);
+  for (let r = 0; r < 13; r++) for (let c = 0; c < l.w; c++) {
+    const name = nameOf(l.rows[r][c]), p = TILE_PART[name]; if (!p) continue;
+    if (name === 'GRASS') { if (r === 11) g.drawImage(partPic('grass'), c * 16, 208); } else g.drawImage(partPic(p), c * 16, 32 + r * 16);
+  }
+  for (const [c, h] of l.mailboxes) g.drawImage(partPic('mailbox_h' + h), c * 16, 208 - h * 16);
+  for (let r = 0; r < 13; r++) for (let c = 0; c < l.w; c++) {          // invisible cells
+    const name = nameOf(l.rows[r][c]); if (name !== 'HIDDEN' && name !== 'HIDGOLD' && name !== 'GAP') continue;
+    g.strokeStyle = name === 'HIDGOLD' ? '#ffd23f' : '#ff7ad9'; g.setLineDash([2, 2]); g.strokeRect(c * 16 + .5, 32 + r * 16 + .5, 15, 15); g.setLineDash([]);
+    g.fillStyle = g.strokeStyle; g.font = '9px monospace'; g.fillText(name === 'HIDGOLD' ? 'G' : name === 'HIDDEN' ? 'H' : 'x', c * 16 + 5, 32 + r * 16 + 11);
+  }
+  for (const [c, r, t] of l.objs) { const e = ENEMY_TOOLS.find(x => x[0] === t); if (e) g.drawImage(sprPic(e[1]), c * 16, 32 + r * 16); }
+  for (const [c, , room] of l.burrows) { g.strokeStyle = '#4af'; g.strokeRect(c * 16 + .5, 208 - 16 + .5, 15, 15); g.fillStyle = '#4af'; g.font = '9px monospace'; g.fillText('door', c * 16, 200); }
+  g.strokeStyle = '#fff'; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(l.goal * 16 + .5, 32); g.lineTo(l.goal * 16 + .5, 224); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#fff'; g.font = '10px monospace'; g.fillText('GOAL', l.goal * 16 + 3, 44);
+  if ($('#grid').checked && z >= 2) { g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1; g.beginPath(); for (let c = 0; c <= l.w; c++) { g.moveTo(c * 16 + .5, 32); g.lineTo(c * 16 + .5, 240); } for (let r = 0; r <= 13; r++) { g.moveTo(0, 32 + r * 16 + .5); g.lineTo(W, 32 + r * 16 + .5); } g.stroke(); }
+  if (selSc >= 0 && l.scenery[selSc]) { const [n, x, y] = l.scenery[selSc], p = D.parts[n]; g.strokeStyle = '#0ff'; g.setLineDash([3, 2]); g.strokeRect(x + .5, y + .5, p[0].length - 1, p.length - 1); g.setLineDash([]); }
+}
+
+// ------------------------------------------------------------------ load / save / build
+async function api(url, method = 'GET', body) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json(); if (!r.ok) throw new Error((j.error || 'error') + (j.details ? ': ' + j.details.join('; ') : '')); return j;
+}
+async function load() {
+  D = await api('/api/all'); imgCache.clear();
+  dirty.level.clear(); dirty.parts.clear(); dirty.sprites.clear(); markDirty(); lvHist = []; selSc = -1;
+  const ms = $('#mapsel'); if (!ms.options.length) Object.keys(D.levels).forEach(m => ms.append(el('option', { value: m, textContent: m === '1-1' ? '1-1 Morning Park' : 'Bonus room (secret room under mailbox)' })));
+  buildTools(); drawLevel();
+}
+async function save() {
+  try {
+    for (const m of [...dirty.level]) { await api('/api/level/' + m, 'PUT', { level: D.levels[m] }); dirty.level.delete(m); }
+    markDirty(); status('Saved. Previous versions are in build/editor_history/. Press "Save + Build ROM" to see it in the game.'); return true;
+  } catch (e) { status('Not saved: ' + e.message, true); return false; }
+}
+async function build() {
+  if (!(await save())) return; status('Building the ROM...');
+  try {
+    const r = await api('/api/build', 'POST'); const m = /art: [^\n]*/.exec(r.log);
+    status(r.ok ? 'Built OK (ROM ' + r.rom + '). ' + (m ? m[0] : '') + '\nRefresh the game page to play it.' : 'Build FAILED:\n' + r.log.slice(-700), !r.ok);
+  } catch (e) { status('Build error: ' + e.message, true); }
+}
+document.querySelectorAll('#structs ~ button.tool, button.tool[data-tool^="sc"]').forEach(b => { b.onclick = () => { tool = b.dataset.tool; markTools(); }; });
+$('#save').onclick = save; $('#build').onclick = build;
+$('#reload').onclick = () => { if (!dirty.level.size && !dirty.parts.size && !dirty.sprites.size || confirm('Discard unsaved changes and reload from disk?')) load(); };
+$('#mapsel').onchange = e => { mid = e.target.value; selSc = -1; lvHist = []; drawLevel(); };
+$('#zoom').onchange = $('#grid').onchange = drawLevel;
+$('#lv').onmousedown = lvDown; $('#lv').onmousemove = lvMove;
+window.addEventListener('beforeunload', e => { if (dirty.level.size || dirty.parts.size || dirty.sprites.size) { e.preventDefault(); e.returnValue = ''; } });
+load().catch(e => status('Cannot load: ' + e.message, true));
+</script></body></html>

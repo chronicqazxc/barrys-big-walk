@@ -1,0 +1,58 @@
+{
+"name": "BONUS",
+"theme": 8,
+"w": 16,
+"time": 300,
+"check": null,
+"flags": 0,
+"goal": 255,
+"legend": {
+"SKY": ".",
+"GRASS": "g",
+"BRICK": "S",
+"STONE": "R",
+"PIPE": "P",
+"BOXB": "?",
+"BOXT": "T",
+"MULTI": "M",
+"BALLB": "B",
+"HIDGOLD": "X",
+"BONE": "o",
+"BELL": "L",
+"USED": "U",
+"HIDDEN": "H",
+"GAP": "x"
+},
+"rows": [
+"SSSSSSSSSSSSSSSS",
+"S..............S",
+"S..............S",
+"S..............S",
+"S..............S",
+"S..............S",
+"S..oooooooo....S",
+"S..............S",
+"S..oooooooo....S",
+"S...........PP.S",
+"S..oooooooo.PP.S",
+"SSSSSSSSSSSSSSSS",
+"SSSSSSSSSSSSSSSS"
+],
+"objs": [],
+"burrows": [
+[
+12,
+4,
+0,
+0
+]
+],
+"gates": [],
+"mailboxes": [
+[
+12,
+2
+]
+],
+"scenery": []
+}

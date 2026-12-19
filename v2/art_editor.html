@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Barry game art editor</title>
+<style>
+:root{--bg:#17181b;--panel:#202227;--line:#33363d;--txt:#e8e8ea;--dim:#9a9ca3;--acc:#ffc83d;--bad:#ff5a5a;--ok:#6fd38a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:16px;margin:0 8px 0 0;font-weight:600}
+a{color:#9cf}
+#status{font-size:13px;color:var(--dim)}#status.dirty{color:var(--acc)}#status.err{color:var(--bad)}#status.ok{color:var(--ok)}
+button{background:#2c2f36;color:var(--txt);border:1px solid #42464f;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+button:hover{background:#363a42}button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button.primary{background:#3a3220;border-color:#7a6430}
+.spacer{flex:1}
+main{display:grid;grid-template-columns:262px auto minmax(360px,1fr);gap:16px;padding:16px;align-items:start}
+#list{position:sticky;top:8px;max-height:calc(100vh - 80px);overflow:auto}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 8px;font-weight:600}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pics{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.pics button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px;font-size:10px;overflow:hidden;min-width:0;word-break:break-word}
+.pics canvas{image-rendering:pixelated;width:100%;height:44px;object-fit:contain;background:#3cbcfc;border-radius:3px}
+.pics button.dirty::after{content:"●";color:var(--acc);font-size:10px}
+.pal{display:inline-flex;gap:3px;align-items:center;padding:3px 6px;font-size:12px}
+.pal i{width:14px;height:14px;border:1px solid #000;display:inline-block}
+.sw{width:34px;height:34px;border-radius:6px;padding:0;position:relative}
+.sw span{position:absolute;right:3px;bottom:1px;font-size:10px;color:#888;text-shadow:0 0 2px #000}
+#edwrap{overflow:auto;max-height:76vh;max-width:100%}
+#ed{image-rendering:pixelated;cursor:crosshair;border-radius:4px;touch-action:none;display:block}
+#info{font-size:12px;color:var(--dim);min-height:18px;margin-top:6px}
+#viol{font-size:12px;color:var(--bad)}#warn{font-size:12px;color:var(--acc)}
+#pv{image-rendering:pixelated;border-radius:4px;display:block;max-width:100%}
+pre{background:#111;border-radius:6px;padding:8px;font-size:12px;max-height:200px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
+#banner{display:none;background:#3a2b10;border-bottom:1px solid #7a6430;padding:8px 16px;gap:10px;align-items:center}
+#built{image-rendering:pixelated;max-width:none;display:none;margin-top:8px}
+#builtwrap{overflow:auto;max-height:340px}
+.help{font-size:12px;color:var(--dim)}
+kbd{background:#2c2f36;border:1px solid #444;border-radius:3px;padding:0 4px;font-size:11px}
+label{font-size:13px;color:var(--dim);display:flex;gap:4px;align-items:center}
+select,input[type=number]{background:#2c2f36;color:var(--txt);border:1px solid #42464f;border-radius:6px;padding:5px}
+</style></head><body>
+<header>
+  <h1 data-i18n="title">Barry game art editor</h1>
+  <span id="status">loading…</span>
+  <span class="spacer"></span>
+  <a href="/" data-i18n="toLevel">Level editor</a>
+  <a href="http://127.0.0.1:8767/" target="_blank" data-i18n="toBarry">Barry's sprite editor</a>
+  <a href="http://127.0.0.1:8080/" target="_blank" data-i18n="toPlay">Play</a>
+  <label><span data-i18n="lang">Language</span> <select id="lang"><option value="en">English</option><option value="zh-TW">繁體中文（台灣）</option><option value="ko">한국어</option></select></label>
+  <button id="undo" title="Ctrl+Z" data-i18n="undo">Undo</button><button id="redo" title="Ctrl+Y" data-i18n="redo">Redo</button>
+  <button id="save" class="primary" title="Ctrl+S" data-i18n="save">Save</button>
+  <button id="build" data-i18n="build" data-i18n-title="buildTip">Build ROM</button>
+</header>
+<div id="banner"><span data-i18n="banner"></span>
+  <button id="takeDisk" data-i18n="takeDisk"></button><button id="keepMine" data-i18n="keepMine"></button></div>
+<main>
+  <div class="col" id="list">
+    <div class="panel"><h2 data-i18n="enemies"></h2><div id="picsS" class="pics"></div></div>
+    <div class="panel"><h2 data-i18n="scenery"></h2><div id="picsP" class="pics"></div></div>
+  </div>
+  <div class="col">
+    <div class="panel">
+      <div class="row" style="margin-bottom:6px"><span class="help" id="palLabel"></span><span id="palRow" class="row"></span><button id="remap" style="display:none" data-i18n="remap"></button></div>
+      <div class="help" id="palNote" style="margin-bottom:8px"></div>
+      <div class="row" style="margin-bottom:10px">
+        <span id="swatches" class="row"></span>
+        <span style="width:12px"></span>
+        <button data-tool="pen" class="on" title="B" data-i18n="pencil"></button>
+        <button data-tool="fill" title="G" data-i18n="fill"></button>
+        <button data-tool="pick" title="I" data-i18n="picker"></button>
+        <span style="width:12px"></span>
+        <label><input type="checkbox" id="onion"> <span data-i18n="onion"></span></label>
+        <select id="onionSrc"></select>
+      </div>
+      <div id="edwrap"><canvas id="ed"></canvas></div>
+      <div id="info">&nbsp;</div><div id="viol"></div><div id="warn"></div>
+      <div class="row" style="margin-top:8px">
+        <span class="help" data-i18n="shiftFrame"></span>
+        <button data-shift="-1,0">←</button><button data-shift="1,0">→</button><button data-shift="0,-1">↑</button><button data-shift="0,1">↓</button>
+        <span style="width:12px"></span>
+        <button id="copyF" data-i18n="copyF"></button><button id="pasteF" data-i18n="pasteF"></button><button id="mirrorF" data-i18n="mirrorF"></button>
+      </div>
+      <div class="row" style="margin-top:8px" id="sizeRow"><span class="help" data-i18n="size"></span>
+        <input type="number" id="szw" min="1" max="256" style="width:64px"> × <input type="number" id="szh" min="1" max="256" style="width:64px">
+        <button id="szgo" data-i18n="resize"></button></div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="panel"><h2 data-i18n="preview"></h2>
+      <div class="row" style="margin-bottom:8px">
+        <select id="pvMode"></select>
+        <select id="pvSky"><option value="#3cbcfc" data-i18n="sky1"></option><option value="#6888fc" data-i18n="sky2"></option><option value="#6844fc" data-i18n="sky3"></option><option value="#000000" data-i18n="black"></option></select>
+        <label><input type="checkbox" id="pvRight"> <span data-i18n="faceRight"></span></label>
+        <select id="pvScale"><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
+      </div>
+      <canvas id="pv"></canvas>
+    </div>
+    <div class="panel"><h2 data-i18n="buildH"></h2>
+      <div class="help" data-i18n="buildHelp"></div>
+      <pre id="log" style="display:none"></pre>
+      <div class="row" style="margin-top:8px"><select id="builtSel"><option value="level_1-1.png">1-1 (built)</option><option value="level_room1.png">bonus room (built)</option><option value="enemy_preview.png">enemy_preview.png (built)</option></select></div>
+      <div id="builtwrap"><img id="built" alt="from the build"></div>
+    </div>
+    <div class="panel"><h2 data-i18n="rulesH"></h2>
+      <div class="help" data-i18n="rulesHelp"></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const I18N = {
+  en: {
+    title: 'Barry game art editor', lang: 'Language', undo: 'Undo', redo: 'Redo', save: 'Save', build: 'Build ROM', buildTip: 'Save, then run build.sh',
+    toLevel: 'Level editor', toBarry: "Barry's sprite editor", toPlay: 'Play',
+    banner: 'The art files changed on disk (maybe Claude edited them) while you have unsaved edits.', takeDisk: 'Load disk version', keepMine: 'Keep mine (overwrite on save)',
+    enemies: 'Enemies and items (sprites)', scenery: 'Scenery, blocks and tiles (background)',
+    pencil: 'Pencil', fill: 'Fill', picker: 'Picker', onion: 'onion skin', shiftFrame: 'Shift:', copyF: 'Copy', pasteF: 'Paste', mirrorF: 'Flip left-right',
+    size: 'Size:', resize: 'Resize',
+    palBg: 'Palette:', palAll: 'All colours', palSp: 'Creature palette:', remap: 'Convert picture to this palette',
+    palNoteBg: 'The NES allows one palette (3 colours + sky) per 16×16 area. Pick the palette this picture is drawn with: only its colours can be painted, so what you paint is what the game shows. Black and white are in palettes 2 and 4. "All colours" allows any, with red dots where the build will change a pixel.',
+    palNoteSp: 'The whole creature (all its frames) uses one sprite palette. Changing it recolours every frame and the game follows after Build ROM. The pigeon beak and feet (extra layer) keep their own colours. Black is in all four; white is in palettes 1 and 2.',
+    preview: 'Preview (NES colours, game timing)', black: 'Black', sky1: '1-1 Park sky', sky2: '1-2 Riverside sky', sky3: '1-3 Temple Street sky', faceRight: 'face right',
+    m_all: 'All frames', m_single: 'On sky', m_tiled: 'Tiled ×4 (check seams)',
+    buildH: 'Build', buildHelp: 'Build ROM saves, regenerates the graphics and rebuilds <code>build/barrys_big_walk.nes</code>. The pictures below are made by the real build, so they show the colours after the NES palette limit.',
+    rulesH: 'Rules and keys',
+    rulesHelp: 'Sprites: 16×16, only the colours of their own palette. The pigeon beak (y) may only be in the top-left 8×8 tile and the feet (f) in the bottom row, columns 4-11: they are extra sprite layers. Violations are marked ✕ and block saving.<br>Hedgehog, mole and carrot also have a white <b>shine</b> colour: those pixels are drawn as an extra sprite layer in white. Only in the top 8 rows, and use a few pixels: each frame costs up to 2 more sprites, and the NES shows 8 per row of the screen.<br>Background pictures: every 16×16 area of the map can use only <b>one</b> palette (3 colours + sky). Areas that need more are marked with a red dashed box; the build then changes the nearest pixels. The game has 256 background tiles in total and uses 243: new detail may make the build fail.<br>Cell pictures (grass, brick, stone, boxes, carrot, bell, mailboxes) keep their size.<br><br><kbd>0</kbd>–<kbd>9</kbd> colour · <kbd>B</kbd> pencil · <kbd>G</kbd> fill · <kbd>I</kbd> picker · right-click erase · <kbd>[</kbd> <kbd>]</kbd> previous/next picture · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd> · <kbd>Ctrl+S</kbd> save<br>Files: <code>game/data/parts.json</code>, <code>game/data/sprites.json</code>; edits made outside this page load automatically.',
+    st_loading: 'loading…', st_loaded: 'loaded', st_unsaved: 'unsaved changes', st_copied: 'copied {f}', st_cannot: 'cannot save: fix the ✕ pixels first',
+    st_saveFail: 'save failed: {e}', st_saved: 'saved {t}', st_disk: 'loaded disk version', st_force: 'unsaved changes (will overwrite disk)',
+    st_reloaded: 'reloaded: files changed on disk {t}', st_noServer: 'server not reachable (is editor.py running?)', st_built: 'ROM built. {a}', st_buildFail: 'build failed',
+    building: 'Building…', runBuild: 'running build.sh…', logOk: 'BUILD OK', logFail: 'BUILD FAILED',
+    viol: '{n} pixel(s) break a sprite rule (marked ✕)', warn: '{n} area(s) use colours that their palette does not have (red dashed). The {p} red-dot pixel(s) will be changed to the nearest allowed colour in the game. Best palette',
+    info: 'x {x}, y {y} · tile ({tx},{ty}) · {name}', transparent: 'transparent',
+  },
+  'zh-TW': {
+    title: 'Barry 遊戲美術編輯器', lang: '語言', undo: '復原', redo: '重做', save: '儲存', build: '建置 ROM', buildTip: '先儲存，再執行 build.sh',
+    toLevel: '關卡編輯器', toBarry: 'Barry 像素圖編輯器', toPlay: '開始遊玩',
+    banner: '美術檔案已在磁碟上被修改（可能是 Claude 編輯的），而你還有未儲存的變更。', takeDisk: '載入磁碟版本', keepMine: '保留我的（儲存時覆蓋）',
+    enemies: '敵人與道具（精靈）', scenery: '場景、方塊與圖塊（背景）',
+    pencil: '鉛筆', fill: '填滿', picker: '取色', onion: '洋蔥皮', shiftFrame: '移動：', copyF: '複製', pasteF: '貼上', mirrorF: '左右翻轉',
+    size: '尺寸：', resize: '調整大小',
+    palBg: '調色盤：', palAll: '全部顏色', palSp: '生物調色盤：', remap: '把圖片轉成此調色盤',
+    palNoteBg: 'NES 每個 16×16 區域只能用一個調色盤（3 色 + 天空）。選擇這張圖使用的調色盤：只能畫該調色盤的顏色，所畫即所得。黑色與白色在調色盤 2 和 4。「全部顏色」可畫任何顏色，建置時會改變的像素以紅點標示。',
+    palNoteSp: '整隻生物（所有影格）共用一個精靈調色盤。更換後每個影格都會換色，建置 ROM 後遊戲就會跟著變。鴿子的喙和腳（額外圖層）保留自己的顏色。四個調色盤都有黑色；白色在調色盤 1 和 2。',
+    preview: '預覽（NES 顏色、遊戲速度）', black: '黑色', sky1: '1-1 公園天空', sky2: '1-2 河濱天空', sky3: '1-3 廟街天空', faceRight: '面向右',
+    m_all: '全部影格', m_single: '放在天空上', m_tiled: '並排 ×4（檢查接縫）',
+    buildH: '建置', buildHelp: '「建置 ROM」會先儲存、重新產生圖形並重建 <code>build/barrys_big_walk.nes</code>。下方圖片由實際建置產生，所以顯示的是套用 NES 調色盤限制後的顏色。',
+    rulesH: '規則與快捷鍵',
+    rulesHelp: '精靈：16×16，只能用自己調色盤的顏色。鴿子的喙（y）只能在左上 8×8 圖塊，腳（f）只能在最下面一列、第 4–11 欄：它們是額外的精靈圖層。違規的像素會標示 ✕，並且無法儲存。<br>背景圖：地圖上每個 16×16 區域只能用<b>一個</b>調色盤（3 色 + 天空）。需要更多顏色的區域會用紅色虛線框標示；建置時會把像素改成最接近的顏色。遊戲背景圖塊總共 256 個，目前用了 243：新增細節可能會讓建置失敗。<br>格子類圖片（草地、磚塊、石頭、方塊、紅蘿蔔、鈴鐺、郵筒）尺寸固定。<br><br><kbd>0</kbd>–<kbd>9</kbd> 顏色 · <kbd>B</kbd> 鉛筆 · <kbd>G</kbd> 填滿 · <kbd>I</kbd> 取色 · 右鍵 擦除 · <kbd>[</kbd> <kbd>]</kbd> 上一張／下一張 · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd> · <kbd>Ctrl+S</kbd> 儲存<br>檔案：<code>game/data/parts.json</code>、<code>game/data/sprites.json</code>；在此頁面以外的修改會自動載入。',
+    st_loading: '載入中…', st_loaded: '已載入', st_unsaved: '有未儲存的變更', st_copied: '已複製 {f}', st_cannot: '無法儲存：請先修正標示 ✕ 的像素',
+    st_saveFail: '儲存失敗：{e}', st_saved: '已儲存 {t}', st_disk: '已載入磁碟版本', st_force: '有未儲存的變更（將覆蓋磁碟檔案）',
+    st_reloaded: '已重新載入：磁碟上的檔案已變更 {t}', st_noServer: '無法連線到伺服器（editor.py 有在執行嗎？）', st_built: 'ROM 建置完成。{a}', st_buildFail: '建置失敗',
+    building: '建置中…', runBuild: '正在執行 build.sh…', logOk: '建置成功', logFail: '建置失敗',
+    viol: '{n} 個像素違反精靈規則（標示 ✕）', warn: '{n} 個區域需要超過一個調色盤（紅色虛線）：建置時會改變 {p} 個像素',
+    info: 'x {x}, y {y} · 圖塊 ({tx},{ty}) · {name}', transparent: '透明',
+  },
+  ko: {
+    title: 'Barry 게임 아트 편집기', lang: '언어', undo: '실행 취소', redo: '다시 실행', save: '저장', build: 'ROM 빌드', buildTip: '저장한 후 build.sh 실행',
+    toLevel: '레벨 편집기', toBarry: 'Barry 스프라이트 편집기', toPlay: '플레이',
+    banner: '저장하지 않은 변경 사항이 있는 동안 아트 파일이 디스크에서 변경되었습니다 (Claude가 편집했을 수 있음).', takeDisk: '디스크 버전 불러오기', keepMine: '내 것 유지 (저장 시 덮어쓰기)',
+    enemies: '적과 아이템 (스프라이트)', scenery: '배경, 블록, 타일 (배경 그래픽)',
+    pencil: '연필', fill: '채우기', picker: '스포이트', onion: '어니언 스킨', shiftFrame: '이동:', copyF: '복사', pasteF: '붙여넣기', mirrorF: '좌우 뒤집기',
+    size: '크기:', resize: '크기 변경',
+    palBg: '팔레트:', palAll: '모든 색', palSp: '생물 팔레트:', remap: '이 팔레트로 그림 변환',
+    palNoteBg: 'NES는 16×16 영역마다 팔레트 하나(3색 + 하늘)만 허용합니다. 이 그림이 쓸 팔레트를 고르세요: 그 색만 칠할 수 있어서 칠한 대로 게임에 나옵니다. 검정과 흰색은 팔레트 2와 4에 있습니다. ‘모든 색’은 아무 색이나 허용하며 빌드가 바꿀 픽셀은 빨간 점으로 표시됩니다.',
+    palNoteSp: '생물 전체(모든 프레임)가 스프라이트 팔레트 하나를 씁니다. 바꾸면 모든 프레임 색이 바뀌고 ROM 빌드 후 게임에 반영됩니다. 비둘기 부리와 발(추가 레이어)은 자기 색을 유지합니다. 검정은 네 개 모두, 흰색은 팔레트 1과 2에 있습니다.',
+    preview: '미리보기 (NES 색상, 게임 타이밍)', black: '검정', sky1: '1-1 공원 하늘', sky2: '1-2 강변 하늘', sky3: '1-3 사원 거리 하늘', faceRight: '오른쪽 보기',
+    m_all: '모든 프레임', m_single: '하늘 위', m_tiled: '×4 나란히 (이음매 확인)',
+    buildH: '빌드', buildHelp: '‘ROM 빌드’는 저장 후 그래픽을 다시 생성하고 <code>build/barrys_big_walk.nes</code>를 다시 빌드합니다. 아래 그림은 실제 빌드가 만든 것이라 NES 팔레트 제한이 적용된 색을 보여 줍니다.',
+    rulesH: '규칙과 단축키',
+    rulesHelp: '스프라이트: 16×16, 자기 팔레트의 색만 사용. 비둘기 부리(y)는 왼쪽 위 8×8 타일에만, 발(f)은 맨 아랫줄 4–11열에만 둘 수 있습니다 (추가 스프라이트 레이어). 위반은 ✕로 표시되며 저장할 수 없습니다.<br>배경 그림: 맵의 16×16 영역마다 팔레트는 <b>하나</b>만 (3색 + 하늘). 더 필요한 영역은 빨간 점선으로 표시되고, 빌드가 가장 가까운 색으로 바꿉니다. 배경 타일은 총 256개이고 243개를 사용 중이라 디테일을 늘리면 빌드가 실패할 수 있습니다.<br>칸 그림(잔디, 벽돌, 돌, 상자, 당근, 종, 우체통)은 크기가 고정입니다.<br><br><kbd>0</kbd>–<kbd>9</kbd> 색상 · <kbd>B</kbd> 연필 · <kbd>G</kbd> 채우기 · <kbd>I</kbd> 스포이트 · 오른쪽 클릭 지우기 · <kbd>[</kbd> <kbd>]</kbd> 이전/다음 그림 · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd> · <kbd>Ctrl+S</kbd> 저장<br>파일: <code>game/data/parts.json</code>, <code>game/data/sprites.json</code>; 이 페이지 밖에서 수정하면 자동으로 다시 불러옵니다.',
+    st_loading: '불러오는 중…', st_loaded: '불러옴', st_unsaved: '저장하지 않은 변경 사항', st_copied: '{f} 복사됨', st_cannot: '저장 불가: 먼저 ✕ 픽셀을 고치세요',
+    st_saveFail: '저장 실패: {e}', st_saved: '{t} 저장됨', st_disk: '디스크 버전을 불러옴', st_force: '저장하지 않은 변경 사항 (디스크를 덮어씀)',
+    st_reloaded: '다시 불러옴: 디스크의 파일이 변경됨 {t}', st_noServer: '서버에 연결할 수 없음 (editor.py가 실행 중인가요?)', st_built: 'ROM 빌드 완료. {a}', st_buildFail: '빌드 실패',
+    building: '빌드 중…', runBuild: 'build.sh 실행 중…', logOk: '빌드 성공', logFail: '빌드 실패',
+    viol: '{n}개 픽셀이 스프라이트 규칙을 위반함 (✕ 표시)', warn: '{n}개 영역이 팔레트 하나로 부족함 (빨간 점선): 빌드가 {p}개 픽셀을 바꿉니다',
+    info: 'x {x}, y {y} · 타일 ({tx},{ty}) · {name}', transparent: '투명',
+  },
+};
+let lang = localStorage.getItem('barryEditorLang');
+if (!I18N[lang]) { const n = (navigator.language || 'en').toLowerCase(); lang = n.startsWith('zh') ? 'zh-TW' : n.startsWith('ko') ? 'ko' : 'en'; }
+function t(k, v) { let s = I18N[lang][k] ?? I18N.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split('{' + a + '}').join(b); return s; }
+function applyLang() {
+  document.documentElement.lang = lang; document.title = t('title'); $('lang').value = lang;
+  document.querySelectorAll('[data-i18n]').forEach(e => e.innerHTML = t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-title]').forEach(e => e.title = t(e.dataset.i18nTitle));
+  if (lastStatus) setStatus(...lastStatus);
+  if (D) { fillModes(); drawAll(); }
+}
+$('lang').onchange = e => { lang = e.target.value; localStorage.setItem('barryEditorLang', lang); applyLang(); };
+
+// ------------------------------------------------------------------ state
+let D = null, items = [], cur = null, color = 'K', tool = 'pen', force = false, diskStamp = 0;
+let undoS = [], redoS = [], clip = null, painting = false, last = null, hover = null, lastStatus = ['st_loading', ''];
+const ed = $('ed'), ex = ed.getContext('2d');
+const nes = i => '#' + D.nes[i];
+function setStatus(k, cls = '', v) { lastStatus = [k, cls, v]; const s = $('status'); s.textContent = t(k, v); s.className = cls; }
+const dirtyItems = () => items.filter(it => it.rows.map(r => r.join('')).join('|') !== it.saved);
+const isDirty = () => dirtyItems().length > 0 || palDirty().length > 0;
+function markDirty() { if (isDirty()) setStatus('st_unsaved', 'dirty'); drawThumbs(); }
+const snap = () => JSON.stringify(items.map(it => it.rows.map(r => r.join(''))));
+const restore = j => { JSON.parse(j).forEach((rows, i) => items[i].rows = rows.map(r => r.split(''))); setupCurrent(true); };
+function pushUndo() { undoS.push(snap()); if (undoS.length > 300) undoS.shift(); redoS = []; }
+function undo() { if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); markDirty(); drawAll(); }
+function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); markDirty(); drawAll(); }
+
+// ------------------------------------------------------------------ load
+function spriteColors(group) {          // letter colours of a creature: its palette decides the index colours
+  const g = D.sprites.groups[group], o = {};
+  for (const [k, v] of Object.entries(g.colors)) { const idx = g.index[k], n = idx && !(group === 'bird' && 'yf'.includes(k)) ? D.spr[g.palette][idx - 1] : v; o[k] = { css: nes(n), nes: n }; }
+  return o;
+}
+const palDirty = () => Object.entries(D.sprites.groups).filter(([g, v]) => v.palette !== savedPal[g]);
+let savedPal = {};
+function buildItems() {
+  items = []; savedPal = Object.fromEntries(Object.entries(D.sprites.groups).map(([g, v]) => [g, v.palette]));
+  for (const [n, s] of Object.entries(D.sprites.sprites)) {
+    items.push({ kind: 's', name: n, title: s.title, group: s.group, colors: spriteColors(s.group), rows: s.rows.map(r => r.split('')), fixed: true });
+  }
+  for (const [n, rows] of Object.entries(D.parts)) {
+    const colors = {}; for (const [k, v] of Object.entries(D.palette)) colors[k] = { css: nes(v), nes: v };
+    items.push({ kind: 'p', name: n, title: n, group: 'parts', colors, rows: rows.map(r => r.split('')), fixed: !!D.fixed[n] });
+  }
+  items.forEach(it => it.saved = it.rows.map(r => r.join('')).join('|'));
+}
+async function loadAll(msg) {
+  D = await (await fetch('/api/all')).json(); diskStamp = (await (await fetch('/api/mtime')).json()).stamp;
+  const keep = cur ? cur.kind + cur.name : null; buildItems();
+  cur = items.find(it => it.kind + it.name === keep) || items[0];
+  undoS = []; redoS = []; force = false; $('banner').style.display = 'none';
+  buildPicList(); fillModes(); setupCurrent(); setStatus(msg || 'st_loaded', 'ok', { t: new Date().toLocaleTimeString() });
+}
+
+// ------------------------------------------------------------------ pictures list
+function paintThumb(cv, it) {
+  cv.width = it.rows[0].length; cv.height = it.rows.length; const g = cv.getContext('2d');
+  it.rows.forEach((r, y) => r.forEach((ch, x) => { const c = it.colors[ch]; if (c) { g.fillStyle = c.css; g.fillRect(x, y, 1, 1); } }));
+}
+function buildPicList() {
+  $('picsS').textContent = ''; $('picsP').textContent = '';
+  items.forEach(it => {
+    const b = document.createElement('button'), c = document.createElement('canvas'); b.dataset.id = it.kind + it.name; paintThumb(c, it);
+    b.append(c, it.kind === 's' ? it.name.replace(/_/g, ' ') : it.name); b.title = it.title;
+    b.onclick = () => { cur = it; setupCurrent(); }; (it.kind === 's' ? $('picsS') : $('picsP')).append(b);
+  });
+}
+function drawThumbs() {
+  const dirty = new Set(dirtyItems());
+  items.forEach(it => { const b = document.querySelector(`.pics [data-id="${it.kind + it.name}"]`); if (!b) return; paintThumb(b.firstChild, it); b.classList.toggle('on', it === cur); b.classList.toggle('dirty', dirty.has(it)); });
+}
+
+// ------------------------------------------------------------------ current picture
+const W = () => cur.rows[0].length, H = () => cur.rows.length;
+let Z = 20;
+function setupCurrent(keepOnion) {
+  Z = Math.max(6, Math.min(26, Math.floor(640 / W()), Math.floor(900 / H())));
+  ed.width = W() * Z; ed.height = H() * Z;
+  // palette choice
+  if (cur.kind === 'p' && cur.pal === undefined) cur.pal = bestPalette(cur);
+  const inv = Object.fromEntries(Object.entries(D.palette).map(([k, v]) => [v, k]));
+  const keys = ['.', ...(cur.kind === 'p' && cur.pal !== 'all' ? D.bg[cur.pal].map(c => inv[c]) : Object.keys(cur.colors))];
+  buildPalRow();
+  $('swatches').textContent = '';
+  keys.forEach((k, i) => {
+    const b = document.createElement('button'); b.className = 'sw'; b.dataset.c = k;
+    b.style.background = k === '.' ? 'repeating-conic-gradient(#555 0 25%,#333 0 50%) 0 0/12px 12px' : cur.colors[k].css;
+    b.title = (k === '.' ? t('transparent') : '#' + cur.colors[k].nes.toString(16).toUpperCase().padStart(2, '0')) + ' (' + (i < 10 ? i : '') + ')';
+    b.innerHTML = '<span>' + (i < 10 ? i : '') + '</span>'; b.onclick = () => setColor(k); $('swatches').append(b);
+  });
+  cur.keys = keys; if (!keys.includes(color)) color = keys[1]; setColor(color);
+  // onion choices: same-size pictures of the same kind
+  const os = $('onionSrc'); os.textContent = '';
+  items.filter(it => it !== cur && it.kind === cur.kind && W() === it.rows[0].length && H() === it.rows.length).forEach(it => { const o = document.createElement('option'); o.value = it.kind + it.name; o.textContent = it.name; os.append(o); });
+  $('onion').disabled = !os.options.length;
+  $('sizeRow').style.display = cur.fixed ? 'none' : ''; $('szw').value = W(); $('szh').value = H();
+  fillModes(); drawAll();
+}
+const chips = pal => pal.map(c => `<i style="background:${nes(c)}" title="#${c.toString(16).toUpperCase().padStart(2, '0')}"></i>`).join('');
+function buildPalRow() {
+  const row = $('palRow'); row.textContent = '';
+  const mk = (html, on, fn) => { const b = document.createElement('button'); b.className = 'pal' + (on ? ' on' : ''); b.innerHTML = html; b.onclick = fn; row.append(b); };
+  if (cur.kind === 'p') {
+    $('palLabel').textContent = t('palBg'); $('palNote').textContent = t('palNoteBg');
+    mk(t('palAll'), cur.pal === 'all', () => { cur.pal = 'all'; setupCurrent(); });
+    D.bg.forEach((p, i) => mk((i + 1) + ' ' + chips(p), cur.pal === i, () => { cur.pal = i; setupCurrent(); }));
+  } else {
+    $('palLabel').textContent = t('palSp'); $('palNote').textContent = t('palNoteSp');
+    D.spr.forEach((p, i) => mk((i + 1) + ' ' + chips(p), D.sprites.groups[cur.group].palette === i, () => {
+      D.sprites.groups[cur.group].palette = i; items.filter(it => it.kind === 's' && it.group === cur.group).forEach(it => it.colors = spriteColors(it.group));
+      setupCurrent(); markDirty(); }));
+  }
+  $('remap').style.display = cur.kind === 'p' && cur.pal !== 'all' ? '' : 'none';
+}
+function bestPalette(it) {               // the palette this picture already fits exactly, else "all colours"
+  const sky = D.sky;
+  for (let p = 0; p < D.bg.length; p++) {
+    const allowed = [sky, ...D.bg[p]];
+    if (it.rows.every(r => r.every(ch => ch === '.' || allowed.includes(it.colors[ch].nes)))) return p;
+  }
+  return 'all';
+}
+$('remap').onclick = () => {
+  const pal = D.bg[cur.pal], inv = Object.fromEntries(Object.entries(D.palette).map(([k, v]) => [v, k]));
+  const opts = [['.', D.sky], ...pal.map(c => [inv[c], c])]; pushUndo();
+  cur.rows = cur.rows.map(r => r.map(ch => { if (ch === '.') return ch; const c = cur.colors[ch].nes; if (pal.includes(c)) return ch;
+    return opts.reduce((b, o) => d2(rgbOf(o[1]), rgbOf(c)) < d2(rgbOf(b[1]), rgbOf(c)) ? o : b)[0]; }));
+  markDirty(); drawAll();
+};
+function setColor(k) { color = k; document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === k)); }
+function setTool(x) { tool = x; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === x)); }
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('onion').onchange = $('onionSrc').onchange = () => drawEditor();
+
+// ------------------------------------------------------------------ rules
+// sprite rules: the pigeon's beak and feet are extra sprite layers in fixed spots
+function spriteBad(it, ch, x, y) {
+  if (it.group !== 'bird') return false;
+  if (ch === 'y') return !(x < 8 && y < 8);
+  if (ch === 'f') return !(x >= 4 && x < 12 && y >= 8);
+  return false;
+}
+// background rule: one palette (sky + 3 colours) per 16x16 area; returns the areas that do not fit and the pixels the build will change
+function rgbOf(i) { const c = parseInt(D.nes[i], 16); return [c >> 16, (c >> 8) & 255, c & 255]; }
+const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+const PALNAME = ['soil / box / carrot', 'white-grey (clouds, stone)', 'green', 'red'];
+function cellFit(it) {
+  const bad = [], pixels = []; let total = 0; const sky = D.sky;
+  for (let cy = 0; cy < H(); cy += 16) for (let cx = 0; cx < W(); cx += 16) {
+    const pts = []; for (let y = cy; y < Math.min(H(), cy + 16); y++) for (let x = cx; x < Math.min(W(), cx + 16); x++) { const ch = it.rows[y][x]; pts.push([x, y, ch === '.' ? sky : it.colors[ch].nes]); }
+    let best = null;
+    for (let p = 0; p < D.bg.length; p++) {
+      const allowed = [sky, ...D.bg[p]], lost = pts.filter(([, , c]) => !allowed.some(a => d2(rgbOf(a), rgbOf(c)) === 0));
+      if (!best || lost.length < best.lost.length) best = { p, lost };
+    }
+    if (best.lost.length) { bad.push([cx, cy, best.p]); total += best.lost.length; best.lost.forEach(([x, y]) => pixels.push([x, y])); }
+  }
+  return { bad, total, pixels };
+}
+
+// ------------------------------------------------------------------ drawing
+function drawEditor() {
+  const w = W(), h = H(), f = cur.rows;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { ex.fillStyle = (x + y) % 2 ? '#2a2c31' : '#24262b'; ex.fillRect(x * Z, y * Z, Z, Z); }
+  if ($('onion').checked && $('onionSrc').value) {
+    const o = items.find(it => it.kind + it.name === $('onionSrc').value); ex.globalAlpha = 0.28;
+    o.rows.forEach((r, y) => r.forEach((ch, x) => { const c = o.colors[ch]; if (c) { ex.fillStyle = c.css; ex.fillRect(x * Z, y * Z, Z, Z); } })); ex.globalAlpha = 1;
+  }
+  const viol = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = f[y][x], c = cur.colors[ch]; if (!c) continue;
+    ex.fillStyle = c.css; ex.fillRect(x * Z, y * Z, Z, Z); if (cur.kind === 's' && spriteBad(cur, ch, x, y)) viol.push([x, y]);
+  }
+  ex.lineWidth = 1; ex.strokeStyle = 'rgba(128,128,128,.25)'; ex.beginPath();
+  for (let x = 1; x < w; x++) { ex.moveTo(x * Z + .5, 0); ex.lineTo(x * Z + .5, h * Z); }
+  for (let y = 1; y < h; y++) { ex.moveTo(0, y * Z + .5); ex.lineTo(w * Z, y * Z + .5); }
+  ex.stroke();
+  ex.strokeStyle = 'rgba(90,170,255,.7)'; ex.lineWidth = 2; ex.beginPath();                     // 8x8 hardware tiles
+  for (let x = 8; x < w; x += 8) { ex.moveTo(x * Z, 0); ex.lineTo(x * Z, h * Z); }
+  for (let y = 8; y < h; y += 8) { ex.moveTo(0, y * Z); ex.lineTo(w * Z, y * Z); }
+  ex.stroke();
+  let warn = { bad: [], total: 0, pixels: [] };
+  if (cur.kind === 'p') warn = cellFit(cur);
+  ex.setLineDash([6, 4]); ex.strokeStyle = '#ff4d4d'; ex.lineWidth = 2;
+  for (const [cx, cy] of warn.bad) ex.strokeRect(cx * Z + 2, cy * Z + 2, Math.min(16, w - cx) * Z - 4, Math.min(16, h - cy) * Z - 4);
+  ex.setLineDash([]);
+  ex.fillStyle = '#ff4d4d'; for (const [x, y] of warn.pixels) { ex.beginPath(); ex.arc(x * Z + Z / 2, y * Z + Z / 2, Math.max(2, Z / 5), 0, 7); ex.fill(); ex.strokeStyle = '#fff'; ex.lineWidth = 1; ex.stroke(); }
+  if (cur.group === 'bird') {                                                                    // where beak and feet may go
+    ex.setLineDash([3, 3]); ex.strokeStyle = '#ff9f1a'; ex.lineWidth = 2; ex.strokeRect(1, 1, 8 * Z - 2, 8 * Z - 2); ex.strokeRect(4 * Z + 1, 8 * Z + 1, 8 * Z - 2, 8 * Z - 2); ex.setLineDash([]);
+  }
+  ex.strokeStyle = '#ff2222'; ex.lineWidth = 3;
+  for (const [x, y] of viol) { ex.beginPath(); ex.moveTo(x * Z + 5, y * Z + 5); ex.lineTo(x * Z + Z - 5, y * Z + Z - 5); ex.moveTo(x * Z + Z - 5, y * Z + 5); ex.lineTo(x * Z + 5, y * Z + Z - 5); ex.stroke(); }
+  if (hover) { ex.strokeStyle = '#ffc83d'; ex.lineWidth = 2; ex.strokeRect(hover[0] * Z + 1, hover[1] * Z + 1, Z - 2, Z - 2); }
+  $('viol').textContent = viol.length ? t('viol', { n: viol.length }) : '';
+  $('warn').textContent = warn.bad.length ? t('warn', { n: warn.bad.length, p: warn.total }) + ' — ' + warn.bad.map(b => PALNAME[b[2]] + ' [' + D.bg[b[2]].map(c => c.toString(16).toUpperCase().padStart(2, '0')).join(' ') + ']').filter((v, i, s) => s.indexOf(v) === i).join('; ') : '';
+}
+function drawAll() { drawEditor(); drawThumbs(); }
+
+// ------------------------------------------------------------------ painting
+function cell(e) { const r = ed.getBoundingClientRect(); const x = Math.floor((e.clientX - r.left) / r.width * W()), y = Math.floor((e.clientY - r.top) / r.height * H()); return x >= 0 && x < W() && y >= 0 && y < H() ? [x, y] : null; }
+function put(x, y, c) { if (cur.rows[y][x] === c) return false; cur.rows[y][x] = c; return true; }
+function line(a, b, c) { let [x0, y0] = a; const [x1, y1] = b; const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+  for (;;) { put(x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+function fillAt(x, y, c) { const tc = cur.rows[y][x]; if (tc === c) return; const st = [[x, y]];
+  while (st.length) { const [a, b] = st.pop(); if (a < 0 || b < 0 || a >= W() || b >= H() || cur.rows[b][a] !== tc) continue; cur.rows[b][a] = c; st.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } }
+ed.oncontextmenu = e => e.preventDefault();
+ed.onpointerdown = e => {
+  const p = cell(e); if (!p) return; const c = e.button === 2 ? '.' : color;
+  if (tool === 'pick' && e.button !== 2) { setColor(cur.rows[p[1]][p[0]]); setTool('pen'); return; }
+  pushUndo();
+  if (tool === 'fill') { fillAt(p[0], p[1], c); markDirty(); drawAll(); return; }
+  painting = c; last = p; ed.setPointerCapture(e.pointerId); put(p[0], p[1], c); markDirty(); drawAll();
+};
+ed.onpointermove = e => {
+  const p = cell(e); hover = p;
+  $('info').textContent = p ? t('info', { x: p[0], y: p[1], tx: p[0] >> 3, ty: p[1] >> 3, name: cur.rows[p[1]][p[0]] === '.' ? t('transparent') : cur.rows[p[1]][p[0]] + ' #' + cur.colors[cur.rows[p[1]][p[0]]].nes.toString(16).toUpperCase().padStart(2, '0') }) : ' ';
+  if (painting !== false && p) { line(last, p, painting); last = p; markDirty(); drawAll(); } else drawEditor();
+};
+ed.onpointerup = ed.onpointercancel = () => { painting = false; };
+ed.onpointerleave = () => { hover = null; if (painting === false) drawEditor(); };
+
+document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => {
+  const [dx, dy] = b.dataset.shift.split(',').map(Number), f = cur.rows; pushUndo();
+  cur.rows = Array.from({ length: H() }, (_, y) => Array.from({ length: W() }, (_, x) => { const sx = x - dx, sy = y - dy; return sx >= 0 && sx < W() && sy >= 0 && sy < H() ? f[sy][sx] : '.'; }));
+  markDirty(); drawAll();
+});
+$('copyF').onclick = () => { clip = { rows: JSON.stringify(cur.rows), kind: cur.kind, group: cur.group }; setStatus('st_copied', isDirty() ? 'dirty' : '', { f: cur.name }); };
+$('mirrorF').onclick = () => { pushUndo(); cur.rows = cur.rows.map(r => r.slice().reverse()); markDirty(); drawAll(); };
+$('pasteF').onclick = () => {
+  if (!clip) return; const v = JSON.parse(clip.rows); if (v.length !== H() || v[0].length !== W()) return;
+  // colours the target does not have become transparent
+  pushUndo(); cur.rows = v.map(r => r.map(ch => (ch === '.' || cur.colors[ch]) ? ch : '.')); markDirty(); drawAll();
+};
+$('szgo').onclick = () => {
+  const w = Math.max(1, Math.min(256, +$('szw').value | 0)), h = Math.max(1, Math.min(256, +$('szh').value | 0)); pushUndo();
+  cur.rows = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (cur.rows[y] && cur.rows[y][x]) || '.')); setupCurrent(); markDirty();
+};
+$('undo').onclick = undo; $('redo').onclick = redo;
+
+// ------------------------------------------------------------------ save / sync / build
+function violations() { let n = 0; for (const it of items) if (it.kind === 's') it.rows.forEach((r, y) => r.forEach((ch, x) => { if (spriteBad(it, ch, x, y)) n++; })); return n; }
+async function put_(url, body) { const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error((j.details || [j.error]).join('; ')); }
+async function save() {
+  if (violations()) { setStatus('st_cannot', 'err'); return false; }
+  const d = dirtyItems(), sp = {}, pa = {};
+  d.forEach(it => { (it.kind === 's' ? sp : pa)[it.name] = it.rows.map(r => r.join('')); });
+  try {
+    if (Object.keys(pa).length) await put_('/api/parts', { parts: pa });
+    const pals = Object.fromEntries(palDirty().map(([g, v]) => [g, v.palette]));
+    if (Object.keys(sp).length || Object.keys(pals).length) await put_('/api/sprites', { sprites: sp, palettes: pals });
+  } catch (e) { setStatus('st_saveFail', 'err', { e: e.message }); return false; }
+  items.forEach(it => it.saved = it.rows.map(r => r.join('')).join('|')); savedPal = Object.fromEntries(Object.entries(D.sprites.groups).map(([g, v]) => [g, v.palette]));
+  diskStamp = (await (await fetch('/api/mtime')).json()).stamp; force = false; $('banner').style.display = 'none';
+  drawThumbs(); setStatus('st_saved', 'ok', { t: new Date().toLocaleTimeString() }); return true;
+}
+$('save').onclick = save;
+$('takeDisk').onclick = () => loadAll('st_disk');
+$('keepMine').onclick = () => { force = true; $('banner').style.display = 'none'; setStatus('st_force', 'dirty'); };
+setInterval(async () => {
+  try {
+    const { stamp } = await (await fetch('/api/mtime')).json();
+    if (D && stamp !== diskStamp && !force) { if (!isDirty()) loadAll('st_reloaded'); else $('banner').style.display = 'flex'; }
+  } catch (e) { setStatus('st_noServer', 'err'); }
+}, 1500);
+$('build').onclick = async () => {
+  if (isDirty() && !(await save())) return;
+  const b = $('build'); b.disabled = true; b.textContent = t('building'); $('log').style.display = 'block'; $('log').textContent = t('runBuild');
+  try {
+    const j = await (await fetch('/api/build', { method: 'POST' })).json(); const m = /art: [^\n]*/.exec(j.log);
+    $('log').textContent = t(j.ok ? 'logOk' : 'logFail') + '\n' + j.log;
+    if (j.ok) showBuilt();
+    setStatus(j.ok ? 'st_built' : 'st_buildFail', j.ok ? 'ok' : 'err', { a: m ? m[0] : '' });
+  } finally { b.disabled = false; b.textContent = t('build'); }
+};
+function showBuilt() { const i = $('built'); i.style.display = 'block'; i.style.width = ''; i.src = '/preview/' + $('builtSel').value + '?t=' + Date.now(); i.onload = () => { i.style.width = Math.min(i.naturalWidth * 2, 4000) + 'px'; }; }
+$('builtSel').onchange = showBuilt;
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && k === 's') { e.preventDefault(); save(); return; }
+  if (e.ctrlKey && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); return; }
+  if (e.ctrlKey && k === 'z') { e.preventDefault(); undo(); return; }
+  if (e.ctrlKey) return;
+  if (k >= '0' && k <= '9') { const c = cur.keys[+k]; if (c !== undefined) setColor(c); }
+  else if (k === 'b') setTool('pen'); else if (k === 'g') setTool('fill'); else if (k === 'i') setTool('pick');
+  else if (k === '[' || k === ']') { cur = items[(items.indexOf(cur) + (k === ']' ? 1 : items.length - 1)) % items.length]; setupCurrent(); }
+});
+window.onbeforeunload = e => { if (D && isDirty()) { e.preventDefault(); return ''; } };
+
+// ------------------------------------------------------------------ preview (game timing: 60 fps, walk frames switch every 8 frames)
+const ANIMS = {
+  bird: [['pigeon_walk1', 'pigeon_walk2'], ['pigeon_fly1', 'pigeon_fly2'], ['pigeon_flat']],
+  hog: [['hedgehog_walk1', 'hedgehog_walk2'], ['hedgehog_ball']],
+};
+const pv = $('pv'), px = pv.getContext('2d');
+function seqOf(it) { const g = ANIMS[it.group]; return g ? g.find(s => s.includes(it.name)) : [it.name]; }
+function fillModes() {
+  const m = $('pvMode'), keep = m.value; m.textContent = '';
+  const add = (v, l) => { const o = document.createElement('option'); o.value = v; o.textContent = l; m.append(o); };
+  if (cur.kind === 's') { add('anim', cur.title); add('all', t('m_all')); } else { add('single', t('m_single')); add('tiled', t('m_tiled')); }
+  if ([...m.options].some(o => o.value === keep)) m.value = keep;
+}
+function drawItem(it, x, y, s, flip) {
+  const w = it.rows[0].length;
+  it.rows.forEach((r, yy) => r.forEach((ch, xx) => { const c = it.colors[ch]; if (!c) return; px.fillStyle = c.css; px.fillRect(x + (flip ? w - 1 - xx : xx) * s, y + yy * s, s, s); }));
+}
+function preview() {
+  if (!cur) return requestAnimationFrame(preview);
+  const tick = Math.floor(performance.now() * 0.06), s = +$('pvScale').value, mode = $('pvMode').value, right = $('pvRight').checked, pad = 8 * s;
+  let list;
+  if (cur.kind === 's') {
+    const byName = n => items.find(it => it.kind === 's' && it.name === n);
+    if (mode === 'all') list = items.filter(it => it.kind === 's' && it.group === cur.group);
+    else { const sq = seqOf(cur).map(byName); list = [sq[Math.floor(tick / 8) % sq.length]]; }
+  } else list = mode === 'tiled' ? [cur, cur, cur, cur] : [cur];
+  const itemH = Math.max(...list.map(it => it.rows.length)), ground = cur.kind === 's' ? 2 : 0;
+  const tl = cur.kind === 'p' && mode === 'tiled', w = list.reduce((a, it) => a + it.rows[0].length * s + (tl ? 0 : pad), pad * (tl ? 2 : 1)), h = itemH * s + pad * 2 + ground * s * 2;
+  if (pv.width !== w || pv.height !== h) { pv.width = w; pv.height = h; }
+  px.fillStyle = $('pvSky').value; px.fillRect(0, 0, w, h);
+  if (cur.kind === 's') { px.fillStyle = nes(0x1A); px.fillRect(0, pad + itemH * s, w, 2 * s); px.fillStyle = nes(0x17); px.fillRect(0, pad + itemH * s + 2 * s, w, h); }
+  let x = pad; const tiled = cur.kind === 'p' && mode === 'tiled';
+  list.forEach(it => { drawItem(it, x, pad, s, cur.kind === 's' && right); x += it.rows[0].length * s + (tiled ? 0 : pad); });
+  requestAnimationFrame(preview);
+}
+applyLang();
+loadAll().then(() => { showBuilt(); requestAnimationFrame(preview); }).catch(e => setStatus('st_noServer', 'err'));
+</script>
+</body></html>

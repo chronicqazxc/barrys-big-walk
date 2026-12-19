@@ -13,3 +13,7 @@ sprites_draft.js
 build/sprite_history/
 # Claude Code runtime lock
 .claude/scheduled_tasks.lock
+# new game (v2): local build output
+v2/build/
+v2/test/shots/
+__pycache__/

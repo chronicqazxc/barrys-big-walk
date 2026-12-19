@@ -1,0 +1,325 @@
+{
+"groups": {
+"bird": {
+"title": "Pigeon (sprite palette 2, beak/feet palette 3)",
+"colors": {
+"k": 15,
+"d": 0,
+"l": 16,
+"y": 39,
+"f": 23
+},
+"index": {
+"k": 1,
+"d": 2,
+"l": 3
+},
+"palette": 2
+},
+"hog": {
+"title": "Hedgehog (sprite palette 3)",
+"colors": {
+"k": 15,
+"d": 23,
+"l": 39,
+"h": 48
+},
+"index": {
+"k": 1,
+"d": 2,
+"l": 3
+},
+"palette": 3
+},
+"mole": {
+"title": "Mole (sprite palette 3)",
+"colors": {
+"k": 15,
+"o": 23,
+"l": 39,
+"h": 48
+},
+"index": {
+"k": 1,
+"o": 2,
+"l": 3
+},
+"palette": 3
+},
+"carrot": {
+"title": "Carrot (sprite palette 3)",
+"colors": {
+"k": 15,
+"o": 39,
+"r": 23,
+"g": 23,
+"h": 48
+},
+"index": {
+"k": 1,
+"o": 3,
+"r": 2,
+"g": 2
+},
+"palette": 3
+},
+"tomato": {
+"title": "Tomato (sprite palette 1)",
+"colors": {
+"k": 15,
+"w": 48,
+"r": 22
+},
+"index": {
+"k": 1,
+"w": 2,
+"r": 3
+},
+"palette": 1
+}
+},
+"sprites": {
+"pigeon_walk1": {
+"group": "bird",
+"title": "Pigeon walking, frame 1",
+"rows": [
+"................",
+"................",
+"................",
+"................",
+"................",
+"....kkk.........",
+"...kdddk........",
+".yykdkdk........",
+"...kddddk.......",
+"....kldldkkk....",
+"...kddllllllk...",
+"...klllddddkkk..",
+"....kllllddddk..",
+".....kkkkkkkk...",
+"......f..f......",
+".....ff.ff......"
+]
+},
+"pigeon_walk2": {
+"group": "bird",
+"title": "Pigeon walking, frame 2",
+"rows": [
+"................",
+"................",
+"................",
+"................",
+"................",
+"...kkk..........",
+"..kdddk.........",
+"yykdkdk.........",
+"..kddddk........",
+"....kldldkkk....",
+"...kddllllllk...",
+"...klllddddkkk..",
+"....kllllddddk..",
+".....kkkkkkkk...",
+".......f.f......",
+"......ff.f......"
+]
+},
+"pigeon_fly1": {
+"group": "bird",
+"title": "Flying pigeon, wings up",
+"rows": [
+"................",
+"................",
+"................",
+"..........kk....",
+"........kkllk...",
+"...kkk.klllk....",
+"..kdddkklk......",
+"yykdkdklllk.....",
+"..kddddkkkkkk...",
+"...kddlllllkkk..",
+"....klllllldk...",
+".....kkkkkkk....",
+"................",
+"................",
+"................",
+"................"
+]
+},
+"pigeon_fly2": {
+"group": "bird",
+"title": "Flying pigeon, wings down",
+"rows": [
+"................",
+"................",
+"................",
+"................",
+"................",
+"...kkk..........",
+"..kdddk.........",
+"yykdkdkkkk......",
+"..kddddllllk....",
+"...kldkkkllkkk..",
+"....klllllkdk...",
+"......klllkk....",
+".......klk......",
+"........k.......",
+"................",
+"................"
+]
+},
+"pigeon_flat": {
+"group": "bird",
+"title": "Pigeon stomped",
+"rows": [
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"................",
+"....kkkkkk......",
+"..kkllllllkk....",
+"kkddklllllllkk..",
+"kdlkdkddddlllk..",
+".kkkkkkkkkkkk..."
+]
+},
+"hedgehog_walk1": {
+"group": "hog",
+"title": "Hedgehog walking, frame 1",
+"rows": [
+"................",
+"................",
+".......k..k.....",
+".....kkhkkhkk...",
+"....kdhddhddddk.",
+"...kkkkddkddkdk.",
+"..klllldkddddddk",
+".klllllkdddkddkk",
+".klllklkdkdddddk",
+".kllkklkdddddkdk",
+"kkllkkllkddkddk.",
+"kkllllllkdddddk.",
+".kllllllllkkkk..",
+"..kkkkkkkkkk....",
+"....kk...kk.....",
+"...kkk..kkk....."
+]
+},
+"hedgehog_walk2": {
+"group": "hog",
+"title": "Hedgehog walking, frame 2",
+"rows": [
+"................",
+"................",
+".......k..k.....",
+".....kkhkkhkk...",
+"....kdhddhddddk.",
+"...kkkkddkddkdk.",
+"..klllldkddddddk",
+".klllllkdddkddkk",
+".klllklkdkdddddk",
+".kllkklkdddddkdk",
+"kkllkkllkddkddk.",
+"kkllllllkdddddk.",
+".kllllllllkkkk..",
+"..kkkkkkkkkk....",
+".....kk.kk......",
+".....kkkkkk....."
+]
+},
+"hedgehog_ball": {
+"group": "hog",
+"title": "Hedgehog rolled up (kickable)",
+"rows": [
+"................",
+"................",
+"....k..kk..k....",
+"...khkkhdkkdk...",
+"..khhddddddddk..",
+".kddddddddddddk.",
+".kddddddddddddk.",
+"kddddkkkkkkddddk",
+"kdddkllllllkdddk",
+"kddkllllllllkddk",
+"kddklkkllkklkddk",
+".kdkllllllllkdk.",
+".kddkllkkllkddk.",
+"..kddkkkkkkddk..",
+"...kkddddddkk...",
+".....kkkkkk....."
+]
+},
+"mole": {
+"group": "mole",
+"title": "Mole",
+"rows": [
+"................",
+"......kkkk......",
+"....kkhhookk....",
+"...kohhooooook..",
+"..koolkoolkook..",
+"..kookkookkook..",
+".koooollllooook.",
+".koooolkklooook.",
+".kooooollooooook",
+"klkoookllkoooklk",
+"kllkoooooooollk.",
+".kllkooooookllk.",
+".kkooooooooookk.",
+"..kooooooooook..",
+"..kooooooooook..",
+"..kkkkkkkkkkkk.."
+]
+},
+"carrot": {
+"group": "carrot",
+"title": "Carrot (item and block art)",
+"rows": [
+"................",
+"......g..g......",
+".....ggg.gg.....",
+".....gggggg.....",
+"....kkkggkkk....",
+"....khoooook....",
+"....khooorok....",
+"....korooook....",
+".....kooook.....",
+".....kooork.....",
+".....korook.....",
+"......kook......",
+"......kork......",
+".......kk.......",
+"................",
+"................"
+]
+},
+"tomato": {
+"group": "tomato",
+"title": "Tomato (thrown)",
+"rows": [
+"................",
+".......kk.......",
+".......kk.......",
+"...kkk.kk.kkk...",
+"....kkkkkkkk....",
+"...kkkkkkkkkk...",
+"..krrkkrrkkrrk..",
+".krrwwrrrrrrrrk.",
+".krwwrrrrrrrrrk.",
+".krwrrrrrrrrrrk.",
+".krrrrrrrrrrrrk.",
+".krrrrrrrrrrrrk.",
+"..krrrrrrrrrrk..",
+"..krrrrrrrrrrk..",
+"...kkrrrrrrkk...",
+".....kkkkkk....."
+]
+}
+}
+}
