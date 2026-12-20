@@ -1255,11 +1255,13 @@ void draw_family(unsigned char t) {
     static unsigned char y, i, h, q;
     x = (int)(px >> 4) - (int)cam_x;
     y = (unsigned char)(py >> 4) - 8;              /* feet where Barry's are */
+    /* her dress and his shirt are pastel purple, after the website: the enemies' palette (SP2) is borrowed for it at the goal */
+    if (t == 1) { vb_begin(0x3F19, 3); vb_byte(0x0F); vb_byte(0x30); vb_byte(0x33); }
     if (t < 60) {                                  /* walking in from both sides, with a little bob */
         q = ((unsigned char)(60 - t) * 2) / 3;
         h = y - ((t >> 3) & 1);
-        draw_person(x - 8 - q, h, (t & 8) ? spr_mum_walk : spr_mum_wave, 1, 0);
-        draw_person(x + 17 + q, h, (t & 8) ? spr_dad_walk : spr_dad_wave, 3, 0x40);
+        draw_person(x - 8 - q, h, (t & 8) ? spr_mum_walk : spr_mum_wave, 2, 0);
+        draw_person(x + 17 + q, h, (t & 8) ? spr_dad_walk : spr_dad_wave, 2, 0x40);
     } else if (t < 200) {
         if (x >= 0 && x < 220) {
             for (i = 0; i < 3; ++i) {              /* hearts floating up */
@@ -1268,12 +1270,12 @@ void draw_family(unsigned char t) {
             }
         }
         q = (t & 16) ? 3 : 0;                      /* squeeze, let go, squeeze */
-        draw_person(x - 10 + q, y, spr_mum_hug, 1, 0);
-        draw_person(x + 18 - q, y, spr_dad_hug, 3, 0x40);
+        draw_person(x - 10 + q, y, spr_mum_hug, 2, 0);
+        draw_person(x + 18 - q, y, spr_dad_hug, 2, 0x40);
     } else {
         h = y - ((t >> 2) & 1);
-        draw_person(x - 9, h, spr_mum_wave, 1, 0);
-        draw_person(x + 18, h, spr_dad_wave, 3, 0x40);
+        draw_person(x - 9, h, spr_mum_wave, 2, 0);
+        draw_person(x + 18, h, spr_dad_wave, 2, 0x40);
     }
 }
 #pragma codesize (pop)
@@ -1409,15 +1411,12 @@ void menu_marks(void) {
 /* title / ending: a whole nametable (tiles + attributes, 1 KB) stored in CHR-ROM, background from the title set */
 void put_block(const unsigned char* p, unsigned int n) { do { PPUDATA = *p++; } while (--n); }
 void screen_nt(unsigned char unit) {
-    unsigned char* p;
-    unsigned int n;
     ppu_off();
     chr_set(unit); ppu_read((unsigned char*)0x7400, 1024); chr_set(SPR_UNIT0);
     chr_bg(TITLE_UNIT);
     nmi_ctrl = 0x88;
     load_pal(title_pal); hide_sprites();
-    vram_adr(0x2000); p = (unsigned char*)0x7400; n = 1024;
-    do { PPUDATA = *p++; } while (--n);
+    vram_adr(0x2000); put_block((unsigned char*)0x7400, 1024);   /* (cc65 2.18 miscompiles the loop inlined here) */
 }
 /* title: the top (logo, photo, text) stands still, the strip below line TITLE_SPLIT scrolls 512 px of Imado
    at night (riverside, then shrine).  Barry runs in place and hops to catch a carrot every 256 px. */
