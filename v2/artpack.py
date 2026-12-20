@@ -455,7 +455,7 @@ def _canvas_tiles(c):
 
 def _title_strip(add, nt, at, shrine):
     """rows 18-29 of the title (below the photo): Imado at night, scrolling past Barry, who runs inside it.  Two
-    256 px screens: the Sumida riverside (moon, Skytree, bridge, willow) and Imado shrine (torii, lantern, beckoning
+    256 px screens: the Sumida riverside (moon, Skytree, bridge, sakura) and Imado shrine (torii, lantern, beckoning
     cats, shrine hall, pottery kiln).  A line of roofs runs behind both so they read as one town.
     Palette 1: black/white/grey (2 white, 3 grey).  2: dark brown/orange/cream.  3: brown/green/light green."""
     from paint import Canvas
@@ -471,7 +471,6 @@ def _title_strip(add, nt, at, shrine):
             c.poly([(x, 71), (x + 7, 64), (x + 24, 64), (x + 31, 71)], 1)
             c.rect(x + 2, 72, x + 29, 79, 1)
             c.rect(x + 8, 74, x + 9, 76, 3); c.rect(x + 20, 74, x + 21, 76, 3)
-    signs = []
     if not shrine:
         pal(0, 31, 0, 9, 1)
         # moon and stars
@@ -497,12 +496,22 @@ def _title_strip(add, nt, at, shrine):
         for x in range(96, 192, 32):
             c.rect(x, 56, x + 5, 63, 2); c.rect(x + 26, 56, x + 31, 63, 2)
             c.rect(x + 6, 56, x + 25, 57, 1)
-        # willow
-        pal(24, 31, 2, 9, 3)
-        c.rect(221, 40, 226, 79, 1)
-        c.ellipse((198, 17, 249, 50), 2)
-        for k, x in enumerate(range(200, 250, 4)):
-            c.line([(x, 34), (x, 56 + (k % 3) * 8)], 2 if k % 2 else 3)
+        # sakura, in the portrait palette (1 dark brown, 2 grey, 3 pale pink)
+        pal(24, 31, 2, 9, 0)
+        c.poly([(217, 79), (221, 71), (220, 52), (210, 40), (214, 38), (222, 46), (222, 34), (226, 34), (226, 48),
+                (235, 39), (238, 41), (227, 54), (227, 71), (232, 79)], 1)
+        for box in ((194, 26, 217, 47), (204, 16, 231, 39), (223, 18, 245, 39), (232, 28, 253, 48),
+                    (209, 30, 238, 47)):
+            c.ellipse(box, 3)
+        for k in range(46):                          # gaps and shade between the blossom clusters
+            x, y = 197 + (k * 23) % 53, 20 + (k * 13) % 27
+            if c.get(x, y) == 3 and c.get(x + 1, y + 1) == 3:
+                c.px(x, y, 2); c.px(x + 1, y + 1, 2)
+                if k % 3 == 0:
+                    c.px(x + 1, y, 1)
+        for x, y in ((199, 52), (207, 61), (196, 70), (213, 55), (240, 53), (249, 62), (236, 68), (203, 76),
+                     (244, 75)):                     # falling petals
+            c.rect(x, y, x + 1, y, 3); c.px(x + 1, y + 1, 3)
     else:
         pal(0, 31, 0, 9, 2)
         for x, y in ((100, 3), (180, 11), (250, 7)):
@@ -529,8 +538,6 @@ def _title_strip(add, nt, at, shrine):
             px = x if side == 0 else x + 24
             c.ellipse((px, 40, px + 7, 62), 3); c.rect(px + 2, 43, px + 5, 47, 2)
             c.ellipse((x + 10, 64, x + 21, 77), 2); c.rect(x + 15, 67, x + 16, 74, 1)
-        # sign
-        signs.append((1, 11, 'IMADO'))
         # shrine hall
         c.poly([(160, 44), (176, 32), (208, 32), (223, 44)], 2); c.rect(168, 45, 215, 47, 1)
         c.rect(168, 48, 215, 79, 1)
@@ -542,10 +549,6 @@ def _title_strip(add, nt, at, shrine):
     for ty, row in enumerate(_canvas_tiles(c)):
         for tx, tile in enumerate(row):
             nt[18 + ty][tx] = add(tile) if any(any(r) for r in tile) else 0
-    for r, col, text in signs:                        # text uses the font tiles (palette 1)
-        for k, ch in enumerate(text):
-            nt[18 + r][col + k] = ord(ch) if ch != ' ' else 0
-        pal(col, col + len(text) - 1, r - 1, r, 1)
 
 
 def title_screens(G):
@@ -562,11 +565,7 @@ def title_screens(G):
 
     # the scrolling strip has its own 4 KB tile set (font + scenery), switched in at the split line
     ST = G['Table']()
-    for code in G['FONT_CODES']:
-        if chr(code) in 'IMADO':
-            ST.slots[code] = T.slots[code]
-        else:
-            ST.free.append(code)
+    ST.free.extend(G['FONT_CODES'])
 
     def add_strip(px):
         return ST.add([list(r) for r in px])
