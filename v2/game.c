@@ -64,6 +64,8 @@ unsigned char next_col, cur_lv, lives, bones, powered, start_col;
    and every balloon rescue (hit while plain, pit, timer) gives the duck back. Stays on until power-off/reset. */
 #define CHEAT_LEN 10
 unsigned char cheat, cheat_i;
+/* title SELECT: 0 = MODE A (only the duck gives the bark), 1 = MODE B (Barry can always bark). Kept until power-off/reset. */
+unsigned char mode_b;
 const unsigned char cheat_seq[CHEAT_LEN] = { PAD_UP, PAD_UP, PAD_DOWN, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_LEFT, PAD_RIGHT, PAD_B, PAD_A };
 unsigned char score[6];
 unsigned int timer;
@@ -1030,7 +1032,7 @@ void player_update(void) {
     if ((pad & PAD_A) && vy < 12) vy += (vy < -12) ? 3 : 2; else vy += 6;
     if (vy > 64) vy = 64;
     if (bark_cd) --bark_cd;
-    if ((pad_new & PAD_B) && !bark_cd && powered == 2) {   /* bark wave only with the duck */
+    if ((pad_new & PAD_B) && !bark_cd && (mode_b || powered == 2)) {   /* bark wave: the duck, or MODE B */
         if (pad & (PAD_LEFT | PAD_RIGHT)) facing = (pad & PAD_LEFT) != 0;
         k = spawn_obj(O_BARK, facing ? (px >> 4) - 10 : (px >> 4) + 18, (py >> 4));
         if (k != 0xFF) { o_vx[k] = facing ? -4 : 4; bark_cd = 24; sfx(SFX_BARK); }
@@ -1437,6 +1439,7 @@ void title_sprites(void) {
     if (p < 68) { draw_meta(248 - (p << 1), 186, spr_bone_it, 2, SPAL_CARROT); draw_shine(248 - (p << 1), 186, spr_bone_its, 0); }
     finish_oam();
 }
+const char mode_name[2][15] = { "SELECT  MODE A", "SELECT  MODE B" };
 void title(void) {
     unsigned char blink = 0;
     screen_nt(NT_TITLE_UNIT);                      /* leaves the town screen in work RAM for $2400 */
@@ -1451,6 +1454,7 @@ void title(void) {
         put_str(0x2000 + (17 << 5) + 8, "NEW GAME  ");
         vram_adr(0x2000 + (16 << 5) + 6); PPUDATA = '-';
     }
+    else put_str(0x2000 + (17 << 5) + 9, mode_name[mode_b]);
     if (cheat) put_str(0x2000 + (14 << 5) + 23, "CHEAT ON");
     scroll_lo = 0; scroll_hi = 0;
     ppu_on();
@@ -1463,6 +1467,11 @@ void title(void) {
         title_sprites();
         if (pad_new & PAD_START) break;
         if (has_cont && (pad_new & PAD_SELECT)) { want_cont ^= 1; menu_marks(); sfx(SFX_TICK); continue; }
+        if (!has_cont && (pad_new & PAD_SELECT)) {
+            mode_b ^= 1; sfx(SFX_TICK);
+            vb_begin(0x2000 + (17 << 5) + 9, 14); for (k = 0; k < 14; ++k) vb_byte(mode_name[mode_b][k]);
+            continue;
+        }
         if (pad_new && !cheat) {                 /* cheat code: a wrong button restarts the sequence */
             if (pad_new == cheat_seq[cheat_i]) ++cheat_i;
             else if (pad_new == PAD_UP) { if (cheat_i != 2) cheat_i = 1; }   /* UP UP UP still counts as UP UP */
