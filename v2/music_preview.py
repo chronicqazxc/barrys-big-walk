@@ -30,7 +30,7 @@ def voice(notes, t, tri):
 rows = []
 for key in music.ORDER + ['lullaby', 'stroll']:
     t = music.TUNES[key]
-    loops = {'title': 2, 'lullaby': 6, 'light': 6, 'dash': 4}.get(key, 2)
+    loops = {'title': 2, 'lullaby': 6, 'light': 6, 'park': 2, 'dash': 4}.get(key, 2)
     mix = [a + b for a, b in zip(voice(t['mel'], t, False), voice(t['bass'], t, True))] * loops
     with wave.open(os.path.join(OUT, key + '.wav'), 'wb') as w:
         w.setparams((1, 2, RATE, 0, 'NONE', ''))

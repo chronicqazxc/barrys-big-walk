@@ -17,3 +17,9 @@ build/sprite_history/
 v2/build/
 v2/test/shots/
 __pycache__/
+.env
+# AI player: local deps and output
+v2/ai/build/
+v2/ai/runs/
+v2/ai/node_modules/
+v2/ai/.venv/

@@ -35,10 +35,21 @@ tune('title', 'Title - let us go, Barry', 9, 0xB0, 7,
         D3:2 A3:2 D3:2 A3:2      A2:2 E3:2 A2:2 E3:2
         E3:2 B3:2 E3:2 B3:2      A2:2 E3:2 A2:2 R:2""", decay=5)
 
-# 1-1: the lullaby exactly as in 'lullaby' (same notes and rhythm), an octave up, a bit faster, with a light bass
-tune('light', '1-1 Morning Park - lullaby, light', 17, 0x70, 8,
+# for stage 2 (not built yet): the lullaby exactly as in 'lullaby' (same notes and rhythm), an octave up, a bit faster, with a light bass
+tune('light', 'Stage 2 - lullaby, light', 17, 0x70, 8,
      """B4 B4:2     E5 E5:2     E5 E5:2     G5 G5 R""",
      """B2 R:2      E3 R:2      B2 R:2      E3 R:2""", decay=7)
+
+# 1-1 Morning Park: sunny sky, green hills, red pillar boxes - a bouncy G major walk with little bird-like hops
+tune('park', '1-1 Morning Park - sunny walk', 11, 0x70, 8,
+     """D5 G5 B5 R D6:2 B5:2         C6 B5 A5 G5 A5:2 D5:2
+        D5 G5 B5 R E6:2 D6:2         C6 B5 A5 B5 G5:2 R:2
+        E5 G5 C6 R E6:2 C6:2         D5 G5 B5 R D6:2 B5:2
+        A5 R A5 B5 C6 B5 A5 F#5      G5:2 B5 D6 G6:2 R:2""",
+     """G2:2 D3:2 G2:2 D3:2          D3:2 A3:2 D3:2 A3:2
+        G2:2 D3:2 G2:2 D3:2          D3:2 A3:2 G2:2 D3:2
+        C3:2 G3:2 C3:2 G3:2          G2:2 D3:2 G2:2 D3:2
+        D3:2 A3:2 D3:2 A3:2          G2:2 D3:2 G2:2 R:2""", decay=4)
 
 # 1-1 Morning Park (easy): a relaxed stroll, C major, soft tone, lots of air
 tune('stroll', 'Chill stroll (not used now)', 13, 0xB0, 7,
@@ -74,6 +85,6 @@ tune('dash', 'Tomato dash - rush', 5, 0x70, 10,
      """C5 E5 G5 C6 G5 E5 C5 E5   D5 F5 A5 D6 A5 F5 D5 F5   E5 G5 B5 E6 B5 G5 E5 G5   F5 A5 C6 F6 G5 B5 D6 G6""",
      """C3 C4 C3 C4 C3 C4 C3 C4   D3 D4 D3 D4 D3 D4 D3 D4   E3 E4 E3 E4 E3 E4 E3 E4   F3 F4 F3 F4 G3 G4 G3 G4""")
 
-ORDER = ['title', 'light', 'burrow', 'dash', 'tunnel', 'heights', 'boss']   # song numbers in the ROM
+ORDER = ['title', 'park', 'light', 'burrow', 'dash', 'tunnel', 'heights', 'boss']   # song numbers in the ROM
 # which tune each built map plays (order = map ids in the game: 0 = 1-1, 1 = secret room)
-MAP_MUSIC = ['light', 'burrow']
+MAP_MUSIC = ['park', 'burrow']   # stage 2, when its map is added, plays 'light'
