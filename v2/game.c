@@ -1454,7 +1454,7 @@ void title(void) {
         put_str(0x2000 + (17 << 5) + 8, "NEW GAME  ");
         vram_adr(0x2000 + (16 << 5) + 6); PPUDATA = '-';
     }
-    else put_str(0x2000 + (17 << 5) + 9, mode_name[mode_b]);
+    else put_str(0x2000 + (3 << 5) + 9, mode_name[mode_b]);
     if (cheat) put_str(0x2000 + (14 << 5) + 23, "CHEAT ON");
     scroll_lo = 0; scroll_hi = 0;
     ppu_on();
@@ -1469,7 +1469,7 @@ void title(void) {
         if (has_cont && (pad_new & PAD_SELECT)) { want_cont ^= 1; menu_marks(); sfx(SFX_TICK); continue; }
         if (!has_cont && (pad_new & PAD_SELECT)) {
             mode_b ^= 1; sfx(SFX_TICK);
-            vb_begin(0x2000 + (17 << 5) + 9, 14); for (k = 0; k < 14; ++k) vb_byte(mode_name[mode_b][k]);
+            vb_begin(0x2000 + (3 << 5) + 9, 14); for (k = 0; k < 14; ++k) vb_byte(mode_name[mode_b][k]);
             continue;
         }
         if (pad_new && !cheat) {                 /* cheat code: a wrong button restarts the sequence */

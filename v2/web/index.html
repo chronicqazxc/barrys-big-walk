@@ -290,6 +290,13 @@
       document.getElementById('gamebar').hidden = false;
     }
     window.EJS_onGameStart = enterGame;
+    // EmulatorJS gives its sound only 64 ms of buffer, which crackles on an iPad. Double it when its settings are written.
+    var manager;
+    Object.defineProperty(window, 'EJS_GameManager', { configurable: true, get: function () { return manager; }, set: function (M) {
+      var cfg = M.prototype.getRetroArchCfg;
+      if (cfg) M.prototype.getRetroArchCfg = function () { return cfg.call(this).replace(/audio_latency = \d+/, 'audio_latency = 128'); };
+      manager = M;
+    } });
     var s = document.createElement('script');
     s.src = EJS_CDN + 'loader.js';
     s.onload = function () { setTimeout(enterGame, 15000); }; // never stay stuck

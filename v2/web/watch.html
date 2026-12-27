@@ -96,7 +96,8 @@ applyLang(); $('status').textContent = t('loading');
   let nes, held, fb, at;
 
   // sound: the emulator fills a ring buffer, the browser drains it. Browsers only allow audio after a tap.
-  const RING = 16384, left = new Float32Array(RING), right = new Float32Array(RING);
+  // CUSHION: samples kept ready (about 0.13 s at 48 kHz), so a late screen frame does not leave a gap in the sound.
+  const RING = 16384, CUSHION = 6144, left = new Float32Array(RING), right = new Float32Array(RING);
   let audio, head = 0, tail = 0, live = false;
   function sample(l, r) {
     if (!live || head - tail >= RING) return;         // full: drop (happens at 2x and 4x)
@@ -104,7 +105,7 @@ applyLang(); $('status').textContent = t('loading');
   }
   function startAudio() {
     audio = new (window.AudioContext || window.webkitAudioContext)();
-    const node = audio.createScriptProcessor(1024, 0, 2);    // not AudioWorklet: that needs https
+    const node = audio.createScriptProcessor(2048, 0, 2);    // not AudioWorklet: that needs https
     node.onaudioprocess = e => {
       const l = e.outputBuffer.getChannelData(0), r = e.outputBuffer.getChannelData(1);
       for (let i = 0; i < l.length; i++) {
@@ -147,8 +148,15 @@ applyLang(); $('status').textContent = t('loading');
   }
   let last, owed = 0;
   function tick(now) {
-    owed = Math.min(owed + (now - (last ?? now)) * 60.1 / 1000 * (ui.paused ? 0 : ui.speed), 16); last = now;
-    for (; owed >= 1 && at + 1 < keys.length; owed--) frame(keys[++at]);
+    if (live && audio.state === 'running' && ui.speed === 1) {
+      // with sound on at normal speed the sound sets the pace: run frames until the cushion is full again
+      owed = 0;
+      for (let n = 0; !ui.paused && n < 12 && head - tail < CUSHION && at + 1 < keys.length; n++) frame(keys[++at]);
+    } else {
+      owed = Math.min(owed + (now - (last ?? now)) * 60.1 / 1000 * (ui.paused ? 0 : ui.speed), 16);
+      for (; owed >= 1 && at + 1 < keys.length; owed--) frame(keys[++at]);
+    }
+    last = now;
     draw(); requestAnimationFrame(tick);
   }
   $('pause').onclick = () => { ui.paused = !ui.paused; applyLang(); };
