@@ -4,79 +4,95 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>看 AI 玩 Barry</title>
+<script>
+  // the theme chosen on the start page
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('barry-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 <style>
-  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-         background: #150f1a; color: #f3eaf7; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+  :root { color-scheme: light; --bg: #fbf6f8; --ink: #333333; --muted: #7a6686; --accent: #b788ff; --card: #fffcfb; --line: #d9c9fe; --on-accent: #2b1d3d; }
+  :root[data-theme="dark"] { color-scheme: dark; --bg: #150f1a; --ink: #f3eaf7; --muted: #b5a0c1; --accent: #c79bea; --card: #21172a; --line: #34253f; --on-accent: #1d1226; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px 0;
+         box-sizing: border-box; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; text-align: center; }
   h1 { margin: 0; font-size: 1.6rem; }
-  canvas { width: min(92vw, 768px, 80vh); aspect-ratio: 256 / 240; image-rendering: pixelated; background: #000; }
-  button { border: 0; border-radius: 999px; padding: 8px 22px; margin: 0 4px; background: #c79bea; color: #1d1226; font-weight: 600; cursor: pointer; }
-  p { margin: 0; padding: 0 12px; color: #b5a0c1; word-break: keep-all; overflow-wrap: anywhere; }
+  canvas { width: min(92vw, 768px, 70vh); aspect-ratio: 256 / 240; image-rendering: pixelated; background: #000; }
+  button { border: 0; border-radius: 999px; padding: 8px 22px; margin: 0 4px; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
+  p { margin: 0; padding: 0 12px; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
   :lang(zh-TW) p, :lang(ja) p { word-break: normal; }
-  #title ~ div { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 8px; }
-  .langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 8px; }
-  .langs button { background: none; color: #f3eaf7; font-weight: 400; margin: 0; padding: 6px 14px; }
-  .langs button[aria-pressed="true"] { background: #c79bea; color: #1d1226; font-weight: 600; }
+  a { color: var(--ink); }
+  #controls { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 8px; }
+  .langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+  .langs button { background: none; color: var(--ink); font-weight: 400; margin: 0; padding: 6px 14px; }
+  .langs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 </style>
 </head>
 <body>
 <div class="langs" id="lang" role="group" aria-label="Language"></div>
 <h1 id="title">看 AI 玩 Barry</h1>
 <canvas id="screen" width="256" height="240"></canvas>
-<div><button id="sound">開聲音</button><button id="pause">暫停</button><button id="speed">速度 1×</button><button id="again">重播</button></div>
+<div id="controls"><button id="sound">開聲音</button><button id="pause">暫停</button><button id="speed">速度 1×</button><button id="again">重播</button></div>
 <p id="status">載入中…</p>
 <p id="about"></p>
-<script src="jsnes.js"></script>
+<p><a id="home" href="./"></a></p>
+<script src="https://cdn.jsdelivr.net/npm/jsnes@1.2.1/dist/jsnes.min.js"></script>
 <script>
-// The same four languages as the public website; the choice is remembered in this browser.
+// The same languages and saved choice (localStorage 'lang') as the start page.
 const LANGS = {
-  'zh-TW': { label: '台灣中文', title: '看 AI 玩 Barry', soundOn: '開聲音', mute: '靜音', pause: '暫停', resume: '繼續', speed: '速度', again: '重播',
+  zh: { html: 'zh-TW', label: '台灣中文', title: '看 AI 玩 Barry', soundOn: '開聲音', mute: '靜音', pause: '暫停', resume: '繼續', speed: '速度', again: '重播',
     loading: '載入中…', titleScreen: '標題畫面', playing: (t, total, keys) => `播放中 ${t} / ${total} 秒，按鍵：${keys}`, none: '無', won: '通關！', failed: '載入失敗：',
+    home: '← 回首頁',
     about: '關卡 1-1，由 nvidia/nemotron-3.5-lightning 操作。這裡只播成功的步驟，失敗倒帶的部分已剪掉。' },
-  en: { label: 'English', title: 'Watch an AI play Barry', soundOn: 'Sound on', mute: 'Mute', pause: 'Pause', resume: 'Resume', speed: 'Speed', again: 'Replay',
+  en: { html: 'en', label: 'English', title: 'Watch an AI play Barry', soundOn: 'Sound on', mute: 'Mute', pause: 'Pause', resume: 'Resume', speed: 'Speed', again: 'Replay',
     loading: 'Loading…', titleScreen: 'Title screen', playing: (t, total, keys) => `Playing ${t} / ${total} s, buttons: ${keys}`, none: 'none', won: 'Stage clear!', failed: 'Failed to load: ',
+    home: '← Home',
     about: 'Stage 1-1, played by nvidia/nemotron-3.5-lightning. Only the successful moves are shown; failed attempts that were rewound are cut.' },
-  ja: { label: '日本語', title: 'AIが遊ぶベリーを見る', soundOn: '音を出す', mute: 'ミュート', pause: '一時停止', resume: '再開', speed: '速度', again: '最初から',
+  ja: { html: 'ja', label: '日本語', title: 'AIが遊ぶベリーを見る', soundOn: '音を出す', mute: 'ミュート', pause: '一時停止', resume: '再開', speed: '速度', again: '最初から',
     loading: '読み込み中…', titleScreen: 'タイトル画面', playing: (t, total, keys) => `再生中 ${t} / ${total} 秒、ボタン：${keys}`, none: 'なし', won: 'ステージクリア！', failed: '読み込みに失敗しました：',
+    home: '← ホームへ',
     about: 'ステージ 1-1 を nvidia/nemotron-3.5-lightning が操作しています。成功した操作だけを再生し、失敗して巻き戻した部分はカットしています。' },
-  ko: { label: '한국어', title: 'AI가 플레이하는 배리 보기', soundOn: '소리 켜기', mute: '음소거', pause: '일시정지', resume: '계속', speed: '속도', again: '다시 보기',
+  ko: { html: 'ko', label: '한국어', title: 'AI가 플레이하는 배리 보기', soundOn: '소리 켜기', mute: '음소거', pause: '일시정지', resume: '계속', speed: '속도', again: '다시 보기',
     loading: '불러오는 중…', titleScreen: '타이틀 화면', playing: (t, total, keys) => `재생 중 ${t} / ${total}초, 버튼: ${keys}`, none: '없음', won: '스테이지 클리어!', failed: '불러오기 실패: ',
+    home: '← 처음으로',
     about: '스테이지 1-1을 nvidia/nemotron-3.5-lightning이 플레이합니다. 성공한 조작만 보여 주며, 실패해서 되감은 부분은 잘라냈습니다.' },
 };
 let lang = (() => {
   try { const saved = localStorage.getItem('lang'); if (Object.hasOwn(LANGS, saved)) return saved; } catch (e) {}
   const n = (navigator.language || 'en').toLowerCase().slice(0, 2);
-  return n === 'zh' ? 'zh-TW' : LANGS[n] ? n : 'en';
+  return LANGS[n] ? n : 'en';
 })();
 const $ = id => document.getElementById(id);
 const t = k => LANGS[lang][k];
 // the parts of the page that change while it runs are redrawn from state, so a language switch updates them too
 const ui = { paused: false, speed: 1, sound: false, error: '' };
 function applyLang() {
-  document.documentElement.lang = lang; document.title = t('title');
-  for (const id of ['title', 'about', 'again']) $(id).textContent = t(id);
+  document.documentElement.lang = LANGS[lang].html; document.title = t('title');
+  for (const id of ['title', 'about', 'again', 'home']) $(id).textContent = t(id);
   $('sound').textContent = t(ui.sound ? 'mute' : 'soundOn');
   $('pause').textContent = t(ui.paused ? 'resume' : 'pause');
   $('speed').textContent = `${t('speed')} ${ui.speed}×`;
-  for (const b of $('lang').children) b.setAttribute('aria-pressed', b.lang === lang);
+  for (const b of $('lang').children) b.setAttribute('aria-pressed', b.lang === LANGS[lang].html);
   if (ui.error) $('status').textContent = t('failed') + ui.error;
 }
 for (const code of Object.keys(LANGS)) {
-  const b = document.createElement('button'); b.type = 'button'; b.lang = code; b.textContent = LANGS[code].label;
+  const b = document.createElement('button'); b.type = 'button'; b.lang = LANGS[code].html; b.textContent = LANGS[code].label;
   b.onclick = () => { lang = code; try { localStorage.setItem('lang', code); } catch (e) {} applyLang(); };
   $('lang').append(b);
 }
 applyLang(); $('status').textContent = t('loading');
 (async () => {
-  const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r; };
-  const [bytes, labels, inputs] = await Promise.all([
-    get('game.nes').then(r => r.arrayBuffer()), get('labels.txt').then(r => r.text()), get('inputs.json').then(r => r.json())]);
+  const get = async u => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' ' + r.status); return r; };
+  if (!window.jsnes) throw new Error('jsnes');
+  const [bytes, run] = await Promise.all([get('game.nes').then(r => r.arrayBuffer()), get('replay.json').then(r => r.json())]);
   const rom = Array.from(new Uint8Array(bytes), b => String.fromCharCode(b)).join('');
-  const L = {};
-  for (const l of labels.split('\n')) { const m = l.match(/^al ([0-9A-F]+) \._(\S+)/); if (m) L[m[2]] = parseInt(m[1], 16); }
+  const keys = run.keys.map(k => k ? k.split('+') : []);
   const BUTTON = { a: 'BUTTON_A', b: 'BUTTON_B', start: 'BUTTON_START', right: 'BUTTON_RIGHT', left: 'BUTTON_LEFT', down: 'BUTTON_DOWN' };
   const ctx = document.getElementById('screen').getContext('2d'), image = ctx.createImageData(256, 240);
   const status = document.getElementById('status');
-  const TAIL = 500;                     // frames with no input after the goal: the hug, then STAGE CLEAR
+  const END = keys.length - 500;        // the last 500 frames have no input: the hug, then STAGE CLEAR
   let nes, held, fb, at;
 
   // sound: the emulator fills a ring buffer, the browser drains it. Browsers only allow audio after a tap.
@@ -113,25 +129,11 @@ applyLang(); $('status').textContent = t('loading');
     p.curTable = p.curTable.map(v => ((v & 255) << 16) | (v & 0xff00) | (v >> 16));
     p.makeTables(); p.currentEmph = -1; p.setEmphasis(0);
   }
-  // Title screen, stage card, then the recorded run. The same start-up as game.js, only with a longer look
-  // at the title, so the recorded inputs still win.
-  const TITLE = 360;                    // frames on the title screen before START (game.js uses 60)
-  function* timeline() {
-    for (let i = 0; i < TITLE; i++) yield [];
-    for (let i = 0; i < 5; i++) yield ['start'];
-    for (let i = 0; i < 60; i++) yield [];
-    for (const n of ['cur_lv', 'cur_map', 'base_map', 'start_col']) nes.cpu.mem[L[n]] = 0;
-    for (let i = 0; i < 130; i++) yield [];
-    for (let i = 0; i < 60 && nes.cpu.mem[L.lv_w] === 0; i++) yield [];
-    for (let i = 0; i < 10; i++) yield [];
-    for (at = 0; at < inputs.length + TAIL; at++) yield inputs[at] || [];
-  }
-  let run;
   function restart() {
     head = tail = 0;
     nes = new jsnes.NES({ onFrame: b => { fb = b; }, onAudioSample: sample, sampleRate: audio ? audio.sampleRate : 44100 });
-    nes.loadROM(rom); websiteColours(nes); held = new Set(); at = -1; live = !!audio;
-    run = timeline(); frame(run.next().value);
+    nes.loadROM(rom); websiteColours(nes); held = new Set(); at = 0; live = !!audio;
+    frame(keys[0]);
   }
   function draw() {
     for (let i = 0; i < 256 * 240; i++) {
@@ -139,14 +141,14 @@ applyLang(); $('status').textContent = t('loading');
       image.data.set([c & 255, (c >> 8) & 255, (c >> 16) & 255, 255], i * 4);
     }
     ctx.putImageData(image, 0, 0);
-    status.textContent = at < 0 ? t('titleScreen') : at < inputs.length
-      ? t('playing')((at / 60).toFixed(1), (inputs.length / 60).toFixed(1), inputs[at].join(' + ') || t('none'))
+    status.textContent = at < run.start ? t('titleScreen') : at < END
+      ? t('playing')(((at - run.start) / 60).toFixed(1), ((END - run.start) / 60).toFixed(1), keys[at].join(' + ') || t('none'))
       : t('won');
   }
   let last, owed = 0;
   function tick(now) {
     owed = Math.min(owed + (now - (last ?? now)) * 60.1 / 1000 * (ui.paused ? 0 : ui.speed), 16); last = now;
-    for (; owed >= 1; owed--) { const next = run.next(); if (next.done) break; frame(next.value); }
+    for (; owed >= 1 && at + 1 < keys.length; owed--) frame(keys[++at]);
     draw(); requestAnimationFrame(tick);
   }
   $('pause').onclick = () => { ui.paused = !ui.paused; applyLang(); };
