@@ -6,7 +6,8 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, 'build')
 os.makedirs(os.path.join(BUILD, 'maps'), exist_ok=True)
-PHOTO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'lora', 'barry', 'work', 'facecrops', 'f_16.png')
+# the portrait photo is private: it stays outside the repo (BARRY_PHOTO overrides)
+PHOTO = os.environ.get('BARRY_PHOTO') or os.path.expanduser('~/Documents/ComfyUI/lora/barry/work/facecrops/f_16.png')
 
 # ---------------------------------------------------------------- NES palette (2C02, common)
 NESPAL = [

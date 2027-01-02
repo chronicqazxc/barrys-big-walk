@@ -1,7 +1,9 @@
 // Shared headless jsnes helpers: start(mapId) boots the ROM, presses START and swaps in the wanted map.
 const path = require('path'), fs = require('fs');
-const jsnes = require('C:/Users/chronicqazxc/comfy-tools/nes-test/node_modules/jsnes');
-const { PNG } = require('C:/Users/chronicqazxc/comfy-tools/nes-test/node_modules/pngjs');
+// jsnes and pngjs are installed outside the repo; NES_MODULES overrides the node_modules folder
+const modules = process.env.NES_MODULES || path.join(require('os').homedir(), 'comfy-tools', 'nes-test', 'node_modules');
+const jsnes = require(path.join(modules, 'jsnes'));
+const { PNG } = require(path.join(modules, 'pngjs'));
 const root = path.join(__dirname, '..');
 const build = process.env.NES_BUILD || path.join(root, 'build');
 const shots = path.join(__dirname, 'shots'); fs.mkdirSync(shots, { recursive: true });

@@ -2,9 +2,12 @@
 # Builds build/barrys_big_walk.nes  (Git Bash)
 set -e
 cd "$(dirname "$0")"
-export CC65_HOME=/c/Users/chronicqazxc/comfy-tools/cc65
+# Tools and private inputs live outside the repo; override with these variables (so any worktree depth builds):
+#   CC65_HOME  cc65 toolchain    PYTHON  Python with Pillow    BARRY_PHOTO  portrait photo (read by gen_assets.py)
+export CC65_HOME="${CC65_HOME:-$HOME/comfy-tools/cc65}"
+PYTHON="${PYTHON:-$HOME/Documents/ComfyUI/.venv/Scripts/python.exe}"
 BIN=$CC65_HOME/bin
-../../../.venv/Scripts/python.exe -I gen_assets.py
+"$PYTHON" -I gen_assets.py
 # --codesize 100 keeps the program inside its 32 KB; game.c sets 200 (faster) around the per-frame functions
 $BIN/cc65.exe -Oirs --codesize 100 -t nes game.c -o build/game.s
 $BIN/ca65.exe -t nes build/game.s -o build/game.o

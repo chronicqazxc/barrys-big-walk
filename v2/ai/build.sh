@@ -7,7 +7,8 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 S=$T/a/b/c
 mkdir -p "$S/v2" "$T/a/lora/barry/work/facecrops" "$AI/build"
-# same relative layout as gen_assets.py expects: <v2>/../../../lora/...
+# a blank stand-in portrait, handed to gen_assets.py through BARRY_PHOTO
+export BARRY_PHOTO="$T/a/lora/barry/work/facecrops/f_16.png"
 (cd "$AI/../.." && tar cf - --exclude=v2/ai --exclude=.git --exclude=.env .) | (cd "$S" && tar xf -)
 "$AI/.venv/bin/python" -c "from PIL import Image; Image.new('RGB',(256,256),(128,96,64)).save('$T/a/lora/barry/work/facecrops/f_16.png')"
 cd "$S/v2"

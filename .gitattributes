@@ -1,0 +1,2 @@
+# build.sh must stay LF: a CRLF checkout (core.autocrlf) breaks it in a new worktree
+*.sh text eol=lf
