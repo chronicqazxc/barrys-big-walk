@@ -1515,25 +1515,32 @@ void game_over(void) {
 }
 #pragma codesize (pop)
 
-/* 1-1 is the only stage so far: a clear card, then back to the title */
+/* The clear card. Carried into the next stage: score, lives, bandana / duck, carrots (all left alone by new_stage).
+   Only the last stage says MORE WALKS SOON and goes back to the title; the others go on to the next stage card. */
 #pragma codesize (push, 100)
+#define LAST_STAGE() (cur_lv == N_STAGES - 1)
 void stage_clear(void) {
     static unsigned char n;
     ppu_off();
     nmi_ctrl = 0x88;
     load_pal(card_pal); clear_nt(); hide_sprites();
-    center_str(9, "STAGE 1-1 CLEAR!");
+    put_str(0x2000 + (9 << 5) + 8, "STAGE ");
+    PPUDATA = '1' + (cur_lv >> 2); PPUDATA = '-'; PPUDATA = '1' + (cur_lv & 3);
+    put_str(0x2000 + (9 << 5) + 17, " CLEAR!");
     center_str(19, "SCORE");
     vram_adr(0x2000 + (20 << 5) + 13);
     for (n = 0; n < 6; ++n) PPUDATA = '0' + score[n];
-    center_str(24, "MORE WALKS SOON");
+    if (LAST_STAGE()) center_str(24, "MORE WALKS SOON");
     oam_i = 4; draw_barry_at(116, 116, 0, 0, powered); finish_oam();
     scroll_lo = 0; scroll_hi = 0;
     ppu_on();
     wait_frames(250);
 }
 #pragma codesize (pop)
-void new_stage(void) { base_map = 0; cur_map = 0; cur_lv = 0; cp_col = 0; start_col = 0; keep_time = 0; }
+/* stage lv from its start: the checkpoint and the secret room's return point belong to the old stage */
+void new_stage(unsigned char lv) {
+    cur_lv = lv; base_map = cur_map = stage_map[lv]; cp_col = 0; start_col = 0; keep_time = 0;
+}
 void main(void) {
     unsigned char r, back_col;
     nmi_ctrl = 0x88;
@@ -1543,7 +1550,7 @@ void main(void) {
         title();
         lives = 3; bones = 0; powered = cheat ? 2 : 0;
         for (k = 0; k < 6; ++k) score[k] = 0;
-        new_stage();
+        new_stage(0);
         card();
         r = play_level(0);
         while (1) {
@@ -1556,7 +1563,11 @@ void main(void) {
                 powered = cheat ? 2 : 0;            /* equipment is lost; the cheat gives the duck back */
                 cur_map = base_map; start_col = cp_col; keep_time = 0;
                 card(); r = play_level(1);
-            } else { stage_clear(); break; }
+            } else {                                /* cleared */
+                stage_clear();
+                if (LAST_STAGE()) break;
+                new_stage(cur_lv + 1); card(); r = play_level(0);
+            }
         }
     }
 }

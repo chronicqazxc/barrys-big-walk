@@ -1558,6 +1558,7 @@ for L in MAPS:
 # tunes that grow with the levels (title and stage music) sit in the data banks after the maps, so they cost no
 # program space: game.c copies the one it needs to work RAM at $7800 (2 KB).  Header: duty, vol, decay, 0, bass
 # offset (2 bytes), then the melody and the bass.
+import manifest
 import music
 TUNE_NAMES = ['title'] + list(dict.fromkeys(music.MAP_MUSIC))
 s_page = []; s_pages = []
@@ -1574,6 +1575,9 @@ assert len(blob) <= 96 * 1024, len(blob)
 print('map and tune data', len(blob), 'bytes of', 96 * 1024)
 open(os.path.join(BUILD, 'maps.bin'), 'wb').write(blob + bytes(96 * 1024 - len(blob)))
 arr('map_page', m_page, 'unsigned int'); arr('map_pages', m_pages)
+# the walk in order: stage number (0 = 1-1) -> map id it starts in (from data/maps.json)
+H.append('#define N_STAGES %d' % len(manifest.STAGES))
+arr('stage_map', [manifest.IDS.index(m['id']) for m in manifest.STAGES])
 arr('park_pal', AP.after_storm or THEME_PALS[0])
 arr('title_pal', getattr(AP, 'title_pal', None) or TITLE_PAL); arr('card_pal', CARD_PAL)
 # (the portrait is part of the title / ending nametables in CHR-ROM, see artpack.title_screens)
