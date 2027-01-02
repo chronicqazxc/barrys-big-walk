@@ -35,7 +35,8 @@ unsigned char __fastcall__ pad_poll(void);
 /* a map is copied from the data banks to work RAM: 8 header bytes, 32 palette bytes, 24 name bytes, burrows (col, type, dest, col),
    objects (col, row, type, param) ending with 255, the map offset, then 13 rows of metatiles */
 #define WRAM ((unsigned char*)0x6000)
-extern unsigned char mc_pages;
+extern unsigned char mc_pages, mc_to;      /* mc_to stays 0 (maps, $6000) except while a tune is copied */
+#define SONG_RAM ((unsigned char*)0x7800)
 void __fastcall__ map_copy(unsigned int page);
 void __fastcall__ chr_set(unsigned char first);
 #define B_ROOM 0
@@ -150,9 +151,17 @@ void music_play(const unsigned char* p, const unsigned char* tr) {
     mp_p = mp_p0 = p; mp_t = mp_t0 = tr; mt_p = 1; mt_tri = 1; mus_paused = 0;
     m_duty = 0x70; m_vol = 9; m_decay = 3;
 }
-void song_play(unsigned char n) {
-    music_play(song_p[n], song_t[n]);
-    m_duty = song_duty[n]; m_vol = song_vol[n]; m_decay = song_decay[n];
+/* copy a title or stage tune to work RAM (PPU off, like every map_copy) */
+void song_load(unsigned char n) {
+    mc_pages = song_pages[n]; mc_to = 0x18; map_copy(song_page[n]); mc_to = 0;
+}
+void song_start(void) {           /* the tune that was loaded last, from its beginning */
+    music_play(SONG_RAM + 6, SONG_RAM + (SONG_RAM[4] | ((unsigned int)SONG_RAM[5] << 8)));
+    m_duty = SONG_RAM[0]; m_vol = SONG_RAM[1]; m_decay = SONG_RAM[2];
+}
+void dash_start(void) {
+    music_play(mus_dash_p, mus_dash_t);
+    m_duty = DASH_DUTY; m_vol = DASH_VOL; m_decay = DASH_DECAY;
 }
 #pragma codesize (pop)
 void music_stop(void) {
@@ -1126,7 +1135,7 @@ void collide_objects(void) {
             } else hurt(o_x[n] + 8 > ux + 12);
         } else if (tp == O_TREAT || tp == O_DUCK || tp == O_TOMATO) {
             if (pr >= o_x[n] && pl <= o_x[n] + 15 && pb >= o_y[n] && pt <= o_y[n] + (tp == O_TREAT ? 7 : 15)) {
-                if (tp == O_TOMATO) { star = 480; band_pal(); song_play(SONG_DASH); }
+                if (tp == O_TOMATO) { star = 480; band_pal(); dash_start(); }
                 else if (tp == O_DUCK) { powered = 2; band_pal(); }
                 else if (!powered) powered = 1;
                 o_t[n] = 0; add_score(2, 1); sfx(SFX_ONEUP);
@@ -1212,6 +1221,7 @@ void load_level(void) {
     next_col = cam_col + 17;
     hide_sprites();
     OAM[0] = 23; OAM[1] = SPR0_TILE; OAM[2] = 0x20; OAM[3] = 240;
+    song_load(map_song[cur_map]);
     scroll_lo = cam_x & 0xFF; scroll_hi = (cam_x >> 8) & 1;
     nmi_split = 24;                                /* scanline of the split: just under the HUD */
     ppu_on();
@@ -1286,7 +1296,7 @@ void draw_family(unsigned char t) {
    arrive = 1: the balloons lower Barry to his start position first; 2: he pops out of a burrow. */
 unsigned char play_level(unsigned char arrive) {
     load_level();
-    song_play(map_song[cur_map]);
+    song_start();
     for (k = 0; k < MAXCF; ++k) cf_t[k] = 0;
     if (arrive == 1) { rescue_pal(1); pstate = 4; rig_phase = 0; rig_x = (int)(px >> 4) - (int)cam_x; rig_y = -24; }
     else if (arrive == 2) inv = 90;
@@ -1309,7 +1319,7 @@ unsigned char play_level(unsigned char arrive) {
                 objects_update();
                 if (pstate == 0 && !ouch && !dazed) collide_objects();
                 if (star) {
-                    if (!--star && pstate == 0) song_play(map_song[cur_map]);
+                    if (!--star && pstate == 0) song_start();
                 }
                 if (++time_tick >= 24) {
                     time_tick = 0;
@@ -1448,6 +1458,7 @@ void title(void) {
     vram_adr(0x2400); put_block((unsigned char*)0x7400, 1024);
     title_x = 0; title_t = 0;
     title_sprites();
+    song_load(SONG_TITLE);
     want_cont = has_cont;
     if (has_cont) {
         put_str(0x2000 + (16 << 5) + 8, "CONTINUE WORLD "); PPUDATA = '1' + cont_w;
@@ -1460,7 +1471,7 @@ void title(void) {
     ppu_on();
     top_chr = TITLE_UNIT; strip_chr = STRIP_UNIT;
     nmi_split = TITLE_SPLIT;
-    song_play(SONG_TITLE);
+    song_start();
     cheat_i = 0;
     while (1) {
         frame();

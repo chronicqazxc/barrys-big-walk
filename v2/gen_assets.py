@@ -1452,7 +1452,6 @@ DEATH_MEL = eighths("B4 F5 R F5 F5 E5 D5 C5_q E4 R E4 C4_q", 8)
 DEATH_BASS = [('R', 8)]
 TITLE_MEL = MEL
 SONGS = {
- 'mus_main_p': song(MEL), 'mus_main_t': song(BASS, tri=True),
  'mus_clear_p': song(CLEAR_MEL, loop=False), 'mus_clear_t': song(CLEAR_BASS, tri=True, loop=False),
  'mus_death_p': song(DEATH_MEL, loop=False), 'mus_death_t': song(DEATH_BASS, tri=True, loop=False),
  'mus_rescue_p': song(eighths("G4 C5 E5 G5 E5 C5 A4 D5 F5 A5 F5 D5 B4 D5 G5 B5 D6 B5 C6_q R E6 C6_q G6_q", 7), loop=False),
@@ -1556,8 +1555,23 @@ for L in MAPS:
     pages = (len(d) + 255) // 256
     m_page.append(len(blob) // 256); m_pages.append(pages)
     blob += bytes(d) + bytes(pages * 256 - len(d))
+# tunes that grow with the levels (title and stage music) sit in the data banks after the maps, so they cost no
+# program space: game.c copies the one it needs to work RAM at $7800 (2 KB).  Header: duty, vol, decay, 0, bass
+# offset (2 bytes), then the melody and the bass.
+import music
+TUNE_NAMES = ['title'] + list(dict.fromkeys(music.MAP_MUSIC))
+s_page = []; s_pages = []
+for k in TUNE_NAMES:
+    t = music.TUNES[k]
+    mel, bass = song(t['mel']), song(t['bass'], tri=True)
+    off = 6 + len(mel)
+    d = [t['duty'], t['vol'], t['decay'], 0, off & 0xFF, off >> 8] + mel + bass
+    pages = (len(d) + 255) // 256
+    assert pages <= 8, ('tune too long for $7800-$7FFF', k, len(d))
+    s_page.append(len(blob) // 256); s_pages.append(pages)
+    blob += bytes(d) + bytes(pages * 256 - len(d))
 assert len(blob) <= 96 * 1024, len(blob)
-print('map data', len(blob), 'bytes of', 96 * 1024)
+print('map and tune data', len(blob), 'bytes of', 96 * 1024)
 open(os.path.join(BUILD, 'maps.bin'), 'wb').write(blob + bytes(96 * 1024 - len(blob)))
 arr('map_page', m_page, 'unsigned int'); arr('map_pages', m_pages)
 arr('park_pal', AP.after_storm or THEME_PALS[0])
@@ -1565,19 +1579,13 @@ arr('title_pal', getattr(AP, 'title_pal', None) or TITLE_PAL); arr('card_pal', C
 # (the portrait is part of the title / ending nametables in CHR-ROM, see artpack.title_screens)
 H.append('#define PORT_W %d' % (PW // 8)); H.append('#define PORT_H %d' % (PH // 8))
 for k, v in SONGS.items(): arr(k, v)
-# title and stage tunes (music.py)
-import music
-keys = ['mus_' + k for k in music.ORDER]
-for k in music.ORDER:
-    arr('mus_%s_p' % k, song(music.TUNES[k]['mel']))
-    arr('mus_%s_t' % k, song(music.TUNES[k]['bass'], tri=True))
-for i, k in enumerate(music.ORDER): H.append('#define SONG_%s %d' % (k.upper(), i))
-H.append('const unsigned char* const song_p[] = {%s};' % ','.join(k + '_p' for k in keys))
-H.append('const unsigned char* const song_t[] = {%s};' % ','.join(k + '_t' for k in keys))
-arr('song_duty', [music.TUNES[k]['duty'] for k in music.ORDER])
-arr('song_vol', [music.TUNES[k]['vol'] for k in music.ORDER])
-arr('song_decay', [music.TUNES[k]['decay'] for k in music.ORDER])
-arr('map_song', [music.ORDER.index(k) for k in music.MAP_MUSIC])
+# the dash tune starts in the middle of play, so it stays in the program; the others are loaded (see above)
+d_ = music.TUNES['dash']
+arr('mus_dash_p', song(d_['mel'])); arr('mus_dash_t', song(d_['bass'], tri=True))
+for k in ('duty', 'vol', 'decay'): H.append('#define DASH_%s %d' % (k.upper(), d_[k]))
+arr('song_page', s_page, 'unsigned int'); arr('song_pages', s_pages)
+H.append('#define SONG_TITLE %d' % TUNE_NAMES.index('title'))
+arr('map_song', [TUNE_NAMES.index(k) for k in music.MAP_MUSIC])
 arr('sfxn_skid', [9, 0x07, 8, 0x06, 6, 0x07, 4, 0x06, 0xFF])   # skid screech: noise only, so it never cuts a jump or bark tone
 SFX_ORDER = ['jump','bone','stomp','bump','bark','power','hurt','oneup','tick','pause','pop','yelp','fall','cheat']
 for i, k in enumerate(SFX_ORDER):

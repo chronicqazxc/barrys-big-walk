@@ -87,6 +87,6 @@ tune('dash', 'Tomato dash - rush', 5, 0x70, 10,
      """C5 E5 G5 C6 G5 E5 C5 E5   D5 F5 A5 D6 A5 F5 D5 F5   E5 G5 B5 E6 B5 G5 E5 G5   F5 A5 C6 F6 G5 B5 D6 G6""",
      """C3 C4 C3 C4 C3 C4 C3 C4   D3 D4 D3 D4 D3 D4 D3 D4   E3 E4 E3 E4 E3 E4 E3 E4   F3 F4 F3 F4 G3 G4 G3 G4""")
 
-ORDER = ['title', 'park', 'light', 'burrow', 'dash', 'tunnel', 'heights', 'boss']   # song numbers in the ROM
+ORDER = ['title', 'park', 'light', 'burrow', 'dash', 'tunnel', 'heights', 'boss']   # order in music_preview (the ROM takes 'title', the maps' tunes and 'dash')
 # which tune each built map plays: 'music' in data/maps.json (order = map ids in the game).  'light' is kept for stage 2.
 MAP_MUSIC = [m['music'] for m in manifest.MAPS]

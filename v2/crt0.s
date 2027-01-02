@@ -7,7 +7,7 @@
 .export _nmi_wait, _nmi_ctrl, _nmi_mask, _nmi_split, _scroll_lo, _scroll_hi, _frame_cnt
 .export _col_pending, _col_addr_hi, _col_addr_lo, _col_buf, _attr_buf, _attr_addr_hi, _attr_addr_lo
 .export _vbuf, _vbuf_len
-.export _wait_frame, _pad_poll, _map_copy, _chr_set, _mc_pages
+.export _wait_frame, _pad_poll, _map_copy, _chr_set, _mc_pages, _mc_to
 
 PPUCTRL   = $2000
 PPUMASK   = $2001
@@ -66,7 +66,7 @@ _chr_set:
     bne @c
     rts
 
-; void __fastcall__ map_copy(unsigned int page)  ; copies _mc_pages pages of map data to $6000.
+; void __fastcall__ map_copy(unsigned int page)  ; copies _mc_pages pages of bank data to $6000 + _mc_to * 256.
 ; Runs from the fixed bank with NMI off: bank 12 is swapped out of $8000 while it works.
 _map_copy:
     sta tmp1          ; page low
@@ -84,6 +84,8 @@ _map_copy:
     sta ptr1
     sta ptr2
     lda #$60
+    clc
+    adc _mc_to
     sta ptr2+1
     lda #6
     sta $8000
@@ -137,6 +139,7 @@ _attr_buf:    .res 7
 _vbuf_len:    .res 1
 _vbuf:        .res 64
 _mc_pages:    .res 1
+_mc_to:       .res 1
 
 .segment "STARTUP"
 reset:
