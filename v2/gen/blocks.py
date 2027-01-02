@@ -594,7 +594,7 @@ for n in MT_ORDER:
 
 hud_dot = [[0]*8 for _ in range(8)]; hud_dot[0][0] = 1; hud_dot[0][1] = 1
 HUDDOT_TILE = bg.add(hud_dot)
-# carrot icon for HUD (8x8, pal0: black/orange/green; game.c sets its attribute to pal 0)
+# carrot icon for HUD (8x8, pal0: black/orange/green; src/core_level.c sets its attribute to pal 0)
 hud_bone = grid(["..3.3...","...3....",".12221..",".12221..","..121...","..121...","...1....","........"])
 HUDBONE_TILE = bg.add(hud_bone)
 # blank-but-opaque? not needed

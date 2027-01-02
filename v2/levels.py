@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import manifest
 ROWS = 13
 
-# object types (same numbers as game.c)
+# object types (same numbers as src/enemy_state.c)
 PIGEON, GULL, ROLY, MOLE = range(1, 5)
 PLAT = TUBE = WHEEL = 99            # not used by this game; kept for the reachability search below
 PARK, BURROW = 0, 8

@@ -636,14 +636,14 @@ def title_screens(G):
                         nt[1 + ty][tx] = add(lt[ty][tx])
             for mx in range(16):                      # logo on rows 1-2 (attribute rows 0 and 1)
                 at[0][mx] = 2; at[1][mx] = 2
-            # rows: logo 1-2 | frame 4-15 | PUSH START 17 | menu 18-19 (game.c) | CHEAT ON 20 (game.c) |
+            # rows: logo 1-2 | frame 4-15 | PUSH START 17 | menu 18-19 (src/core_screens.c) | CHEAT ON 20 (src/core_screens.c) |
             # controls 21-22 | starring 24-25 | row 26-27 free for Barry and the carrot | grass 28-29
-            # rows 18-29 are the scrolling scene (split in game.c); rows 16-17 PUSH START or the menu
+            # rows 18-29 are the scrolling scene (split in src/core_screens.c); rows 16-17 PUSH START or the menu
             text(16, 'PUSH START')
             _title_strip(add_strip, nt, at, city)
             busy = set(range(0, 4)) | set(range(16, 28))
         else:
-            # rows: title 2 | frame 4-15 | 17 | score 19 (game.c) | 21 | 23 | 25 | Barry 26-27 | grass 28-29
+            # rows: title 2 | frame 4-15 | 17 | score 19 (src/core_screens.c) | 21 | 23 | 25 | Barry 26-27 | grass 28-29
             text(2, 'BARRY MADE IT HOME!'); text(17, 'GOOD GIRL, BARRY.')
             text(21, 'FOR BARRY, 2011-2026'); text(23, 'THANK YOU FOR PLAYING'); text(25, 'PUSH START')
             busy = set(range(0, 4)) | set(range(16, 28))

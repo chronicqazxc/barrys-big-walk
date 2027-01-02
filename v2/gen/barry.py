@@ -11,7 +11,7 @@ def frame(rows):
 # Frames live in barry_sprite.json (edit with: python sprite_editor.py -> http://127.0.0.1:8767/)
 import json
 _SPR = json.load(open(os.path.join(HERE, 'barry_sprite.json'), encoding='utf-8'))['frames']
-FRAME_KEYS = ('idle', 'run1', 'run2', 'jump', 'bark', 'hurt')  # index = frame number f in game.c
+FRAME_KEYS = ('idle', 'run1', 'run2', 'jump', 'bark', 'hurt')  # index = frame number f in src/player_sprites.c
 BARRY = {k: frame(_SPR[k]) for k in FRAME_KEYS}
 # bandana power-up: an 8x8 overlay sprite (palette SP1: black/white/red) drawn on top of Barry at band_pos
 _SPRJ = json.load(open(os.path.join(HERE, 'barry_sprite.json'), encoding='utf-8'))

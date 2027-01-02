@@ -64,7 +64,7 @@ for nm, t in (('treat_it', TREAT_IT), ('duck_it', DUCK_IT), ('bark_spr', BARK)):
     arr('spr_' + nm, [R(x) for x in t])
 H.append('#define DUST_TILE %d' % R(DUST))
 for nm, t in AP.spr.items(): arr(nm, t)
-# map blobs: 256-byte aligned in the 96 KB of data banks; game.c copies one to work RAM at $6000
+# map blobs: 256-byte aligned in the 96 KB of data banks; src/core_level.c copies one to work RAM at $6000
 blob = bytearray(); m_page = []; m_pages = []
 for L in MAPS:
     d = [L.w, L.theme, L.time // 10, L.flags, L.goal, 255 if L.check is None else L.check, len(L.burrows), len(L.gates)]
@@ -88,7 +88,7 @@ for L in MAPS:
     m_page.append(len(blob) // 256); m_pages.append(pages)
     blob += bytes(d) + bytes(pages * 256 - len(d))
 # tunes that grow with the levels (title and stage music) sit in the data banks after the maps, so they cost no
-# program space: game.c copies the one it needs to work RAM at $7800 (2 KB).  Header: duty, vol, decay, 0, bass
+# program space: src/core_sound.c copies the one it needs to work RAM at $7800 (2 KB).  Header: duty, vol, decay, 0, bass
 # offset (2 bytes), then the melody and the bass.
 import manifest
 import music
