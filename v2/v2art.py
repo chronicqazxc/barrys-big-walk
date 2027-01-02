@@ -14,6 +14,13 @@ SKY_DAY, SKY_DARK = 0x21, 0x0F
 BG = [(0x07, 0x17, 0x27), (K, 0x30, 0x10), (0x07, 0x1A, 0x29), (K, 0x16, 0x30)]
 SPR = [(K, 0x30, 0x07), (K, 0x30, 0x16), (K, 0x00, 0x10), (K, 0x17, 0x27)]
 
+# One background bank (256 tiles + up to 128 metatiles) and one palette set per theme; a map picks its theme in
+# data/maps.json.  The meaning of the four background palettes is fixed by the engine, whatever their colours:
+# 0 soil, brick and carrot (also the HUD carrot icon), 1 HUD text, clouds and stone, 2 green, 3 red (box, bumped block).
+THEMES = {
+    'park': dict(sky=SKY_DAY, bg=BG),
+    'room': dict(sky=SKY_DARK, bg=BG),
+}
 LOGIC = ['SKY', 'STONE', 'BONE', 'BOXB', 'BOXT', 'USED', 'HIDDEN', 'HIDGOLD', 'MULTI', 'BALLB', 'BELL', 'BRICK', 'GAP']
 CELL_LOGIC = set(LOGIC) - {'SKY', 'STONE'}
 SOLID = {'GRASS', 'BRICK', 'STONE', 'PIPE', 'BOXB', 'BOXT', 'MULTI', 'BALLB', 'USED', 'GAP'}
@@ -109,12 +116,12 @@ def paint(L, sky):
     return c
 
 
-def quantize(px, box, sky):
+def quantize(px, box, sky, bg=BG):
     """pick the background palette for one 16x16 area; returns (palette, 16 rows of 0..3, changed pixels)"""
     x0, y0 = box
     pts = [px[x0 + i, y0 + j] for j in range(16) for i in range(16)]
     best = None
-    for p, pal in enumerate(BG):
+    for p, pal in enumerate(bg):
         allowed = (sky,) + pal
         m = {}
         for col in set(pts):
@@ -153,13 +160,11 @@ def logic_art(name, sky):
     return p, g
 
 
-def build(G, mode='new'):
-    global RGB
-    RGB = G['rgb']
-    MAPS, Table, FONT_CODES = G['MAPS'], G['Table'], G['FONT_CODES']
-    tab = Table()
+def new_bank(G, name, theme):
+    """an empty theme bank: the font letters that are printed and the HUD icons sit at the same slots in all of them"""
+    tab = G['Table']()
     used = {ord(ch) for ch in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!-x'}   # the rest of the font is never printed
-    for code in FONT_CODES:
+    for code in G['FONT_CODES']:
         if code in used:
             tab.slots[code] = G['bg'].slots[code]
         else:
@@ -168,31 +173,43 @@ def build(G, mode='new'):
         tab.slots[slot] = G['bg'].slots[slot]
         if slot in tab.free:
             tab.free.remove(slot)
-    bank = dict(name='V2', tab=tab, entries=[], index={}, maps=list(MAP_IDS))
-
-    def add(pal, grid, solid, fixed=False):
-        ids = tuple(tab.add(t) for t in tiles4(grid))
-        key = (ids, pal, solid)
-        if not fixed and key in bank['index']:
-            return bank['index'][key]
-        bank['entries'].append(key)
-        assert len(bank['entries']) <= MTN, 'too many metatiles'
-        n = len(bank['entries']) - 1
-        if not fixed:                      # a cell the logic never changes may share a fixed entry only if it is SKY
-            bank['index'][key] = n
-        return n
-
+    bank = dict(name=name, tab=tab, entries=[], index={}, maps=[])
     for n in LOGIC:
+        # the fixed cells are drawn against the day sky in every theme: that colour is the see-through one (index 0,
+        # which shows the theme's own sky)
         pal, grid = logic_art(n, SKY_DAY)
-        i = add(pal, grid, 1 if n in SOLID or n == 'STONE' else 0, fixed=True)
+        i = add_metatile(bank, pal, grid, 1 if n in SOLID or n == 'STONE' else 0, fixed=True)
         if n == 'SKY':
             bank['index'][bank['entries'][i]] = i
+    return bank
+
+
+def add_metatile(bank, pal, grid, solid, fixed=False):
+    ids = tuple(bank['tab'].add(t) for t in tiles4(grid))
+    key = (ids, pal, solid)
+    if not fixed and key in bank['index']:
+        return bank['index'][key]
+    bank['entries'].append(key)
+    assert len(bank['entries']) <= MTN, ('too many metatiles', bank['name'])
+    n = len(bank['entries']) - 1
+    if not fixed:                      # a cell the logic never changes may share a fixed entry only if it is SKY
+        bank['index'][key] = n
+    return n
+
+
+def build(G, mode='new'):
+    global RGB
+    RGB = G['rgb']
+    MAPS = G['MAPS']
+    banks = {name: new_bank(G, name, THEMES[name]) for name in manifest.THEMES}
     P = artpack.Pack()
     P.map_ids, P.grids, P.pals, P.bank_of_map, P.cycle = list(MAP_IDS), [], [], [], []
     P.after_storm = None
     total = 0
-    for L, mid in zip(MAPS, MAP_IDS):
-        sky = SKY_DAY if L.w > 16 else SKY_DARK
+    for L, mid, info in zip(MAPS, MAP_IDS, manifest.MAPS):
+        bank = banks[info['theme']]
+        bank['maps'].append(mid)
+        sky, bg = THEMES[info['theme']]['sky'], THEMES[info['theme']]['bg']
         c = paint(L, sky)
         px = c.im.load()
         view = Image.new('RGB', (L.w * 16, 208))
@@ -207,26 +224,28 @@ def build(G, mode='new'):
                     ids, pal, _ = bank['entries'][n]
                     _, grid = logic_art(raw, sky)
                 else:
-                    pal, grid, ch = quantize(px, (col * 16, 32 + r * 16), sky)
+                    pal, grid, ch = quantize(px, (col * 16, 32 + r * 16), sky, bg)
                     total += ch
-                    n = add(pal, grid, 1 if raw in SOLID else 0)
+                    n = add_metatile(bank, pal, grid, 1 if raw in SOLID else 0)
                 row.append(n)
                 for j in range(16):
                     for i in range(16):
                         v = grid[j][i]
-                        vp[col * 16 + i, r * 16 + j] = RGB(sky if v == 0 else BG[pal][v - 1])
+                        vp[col * 16 + i, r * 16 + j] = RGB(sky if v == 0 else bg[pal][v - 1])
             g.append(row)
         view.save(os.path.join(G['BUILD'], 'level_%s.png' % mid))
         P.grids.append(g)
-        P.pals.append([x for p in BG for x in (sky,) + p] + [x for p in SPR for x in (sky,) + p])
-        P.bank_of_map.append('V2')
+        P.pals.append([x for p in bg for x in (sky,) + p] + [x for p in SPR for x in (sky,) + p])
+        P.bank_of_map.append(info['theme'])
         P.cycle.append(0)
-    P.banks = {'V2': bank}
-    for L, grid in zip(MAPS, P.grids):          # collision must be exactly what the level says
+    P.banks = banks
+    for L, grid, name in zip(MAPS, P.grids, P.bank_of_map):      # collision must be exactly what the level says
         for r in range(13):
             for col in range(L.w):
-                assert bank['entries'][grid[r][col]][2] == (1 if L.g[r][col] in SOLID else 0), (r, col, L.g[r][col])
-    print('art: %d/256 tiles, %d/%d metatiles, %d pixels changed to fit the palettes' % (tab.used(), len(bank['entries']), MTN, total))
+                assert banks[name]['entries'][grid[r][col]][2] == (1 if L.g[r][col] in SOLID else 0), (r, col, L.g[r][col])
+    for name, b in banks.items():
+        print('art %s: %d/256 tiles, %d/%d metatiles' % (name, b['tab'].used(), len(b['entries']), MTN))
+    print('art: %d pixels changed to fit the palettes' % total)
     return P
 
 
@@ -327,16 +346,19 @@ def sprite_sets(G, P):
 
 def finish(G, P):
     """sprite set, title table and data blocks.  Returns (sprite_sets, title_table, data_blocks, defines)"""
-    data = [artpack.mt_block(P.banks['V2'])]
-    P.mt_index = {'V2': 0}
+    data = [artpack.mt_block(b) for b in P.banks.values()]      # one 1 KB metatile table per theme bank
+    P.mt_index = {n: k for k, n in enumerate(P.banks)}
     sets, P.remap = sprite_sets(G, P)
     title, nt_title, _, nt_town, P.title_pal, strip = artpack.title_screens(G)
-    data += [nt_title, nt_town, b'']                 # pad: a 4 KB background set starts on an even unit
+    screens = len(data)                                         # data block of the title screen; the town follows
+    data += [nt_title, nt_town]
+    data += [b''] * (-len(data) % 4)                            # pad: a 4 KB background set starts on an even unit
+    strip_at = len(data)
     chars = artpack.table_bytes(strip.slots)
     data += [chars[k:k + 1024] for k in range(0, 4096, 1024)]
-    nunits = 4
-    defines = dict(TITLE_UNIT=nunits, SPR_UNIT0=nunits + 4, DATA_UNIT0=nunits + 8)
-    defines['NT_TITLE_UNIT'] = defines['DATA_UNIT0'] + 1
-    defines['NT_TOWN_UNIT'] = defines['DATA_UNIT0'] + 2
-    defines['STRIP_UNIT'] = defines['DATA_UNIT0'] + 4
+    nunits = 4 * len(P.banks)                                   # the layout artpack.layout writes: theme banks, title
+    defines = dict(TITLE_UNIT=nunits, SPR_UNIT0=nunits + 4, DATA_UNIT0=nunits + 4 + 4 * len(sets))
+    defines['NT_TITLE_UNIT'] = defines['DATA_UNIT0'] + screens
+    defines['NT_TOWN_UNIT'] = defines['DATA_UNIT0'] + screens + 1
+    defines['STRIP_UNIT'] = defines['DATA_UNIT0'] + strip_at
     return sets, title, data, defines

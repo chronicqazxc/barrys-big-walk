@@ -4,6 +4,7 @@ import json, os
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'maps.json'), encoding='utf-8') as f:
     MAPS = json.load(f)['maps']
 IDS = [m['id'] for m in MAPS]                                          # position = map id in the game
+THEMES = list(dict.fromkeys(m['theme'] for m in MAPS))              # one background bank each, in this order
 STAGES = sorted((m for m in MAPS if 'level' in m), key=lambda m: m['level'])
 
 assert len(set(IDS)) == len(IDS), 'maps.json: duplicate id'

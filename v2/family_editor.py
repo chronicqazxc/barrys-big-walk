@@ -3,6 +3,7 @@ Run from this folder:  python3 family_editor.py     then open http://127.0.0.1:8
 Save writes data/family.json (used by the next full build) and patches the pictures into
 build/barrys_big_walk.nes, so no compiler is needed to try them."""
 import json, os, shutil, time
+import manifest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +17,8 @@ BASE_ART = os.path.join(BUILD, "family_base.json")
 HIST = os.path.join(BUILD, "family_history")
 PORT = 8769
 PRG = slice(16, 16 + 128 * 1024)
-SPR = 16 + 128 * 1024 + 8 * 1024                      # CHR unit 8: the sprite tiles
+# the sprite tiles come after the theme banks and the title set (4 KB each), see v2art.finish
+SPR = 16 + 128 * 1024 + (4 * len(manifest.THEMES) + 4) * 1024
 KEY = {".": 0, "k": 1, "b": 2, "s": 3, "w": 2, "r": 3}
 
 
