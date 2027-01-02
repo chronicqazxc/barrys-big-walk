@@ -216,7 +216,7 @@ async function api(url, method = 'GET', body) {
 async function load() {
   D = await api('/api/all'); imgCache.clear();
   dirty.level.clear(); dirty.parts.clear(); dirty.sprites.clear(); markDirty(); lvHist = []; selSc = -1;
-  const ms = $('#mapsel'); if (!ms.options.length) Object.keys(D.levels).forEach(m => ms.append(el('option', { value: m, textContent: m === '1-1' ? '1-1 Morning Park' : 'Bonus room (secret room under mailbox)' })));
+  const ms = $('#mapsel'); if (!ms.options.length) Object.keys(D.levels).forEach(m => ms.append(el('option', { value: m, textContent: D.maps.find(x => x.id === m).label })));
   buildTools(); drawLevel();
 }
 async function save() {

@@ -44,8 +44,9 @@ function start(id, opts = {}) {
   };
   g.step([], 60); g.step(['S'], 5); g.step([], 60);       // title -> world card
   if (!opts.stay) {
-    const lv = id < 32 ? id : id < 34 ? 31 : 0;
-    g.wr('cur_lv', lv); g.wr('cur_map', id); g.wr('base_map', id < 34 ? id : 0);
+    const maps = require(path.join(root, 'data', 'maps.json')).maps;      // a room belongs to its stage
+    const base = maps[id].room_of ? maps.findIndex(m => m.id === maps[id].room_of) : id;
+    g.wr('cur_lv', maps[base].level); g.wr('cur_map', id); g.wr('base_map', base);
     g.wr('start_col', opts.col || 0);
     g.step([], 130);
     for (let i = 0; i < 60 && g.rd('lv_w') === 0; i++) g.step([]);

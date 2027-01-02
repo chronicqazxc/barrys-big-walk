@@ -4,6 +4,7 @@
 import os, json
 from PIL import Image, ImageDraw
 import artpack
+import manifest
 from artpack import MTN
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +17,7 @@ SPR = [(K, 0x30, 0x07), (K, 0x30, 0x16), (K, 0x00, 0x10), (K, 0x17, 0x27)]
 LOGIC = ['SKY', 'STONE', 'BONE', 'BOXB', 'BOXT', 'USED', 'HIDDEN', 'HIDGOLD', 'MULTI', 'BALLB', 'BELL', 'BRICK', 'GAP']
 CELL_LOGIC = set(LOGIC) - {'SKY', 'STONE'}
 SOLID = {'GRASS', 'BRICK', 'STONE', 'PIPE', 'BOXB', 'BOXT', 'MULTI', 'BALLB', 'USED', 'GAP'}
-MAP_IDS = ['1-1', 'room1']
+MAP_IDS = manifest.IDS
 
 
 def rgb(G, c):

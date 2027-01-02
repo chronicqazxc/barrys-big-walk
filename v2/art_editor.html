@@ -100,7 +100,7 @@ select,input[type=number]{background:#2c2f36;color:var(--txt);border:1px solid #
     <div class="panel"><h2 data-i18n="buildH"></h2>
       <div class="help" data-i18n="buildHelp"></div>
       <pre id="log" style="display:none"></pre>
-      <div class="row" style="margin-top:8px"><select id="builtSel"><option value="level_1-1.png">1-1 (built)</option><option value="level_room1.png">bonus room (built)</option><option value="enemy_preview.png">enemy_preview.png (built)</option></select></div>
+      <div class="row" style="margin-top:8px"><select id="builtSel"><option value="enemy_preview.png">enemy_preview.png (built)</option></select></div>
       <div id="builtwrap"><img id="built" alt="from the build"></div>
     </div>
     <div class="panel"><h2 data-i18n="rulesH"></h2>
@@ -226,6 +226,7 @@ function buildItems() {
 }
 async function loadAll(msg) {
   D = await (await fetch('/api/all')).json(); diskStamp = (await (await fetch('/api/mtime')).json()).stamp;
+  if ($('builtSel').options.length === 1) { $('builtSel').prepend(...D.maps.map(m => new Option(m.label + ' (built)', 'level_' + m.id + '.png'))); $('builtSel').selectedIndex = 0; }
   const keep = cur ? cur.kind + cur.name : null; buildItems();
   cur = items.find(it => it.kind + it.name === keep) || items[0];
   undoS = []; redoS = []; force = false; $('banner').style.display = 'none';

@@ -1,0 +1,7 @@
+{
+  "note": "The one list of maps. Order = map id in the game. A stage has 'level' (0 = 1-1, 1 = 1-2, ... 4 = 2-1); a secret room has 'room_of' instead. Data file: data/level_<id>.json",
+  "maps": [
+    {"id": "1-1", "label": "1-1 Morning Park", "theme": "park", "music": "park", "level": 0},
+    {"id": "room1", "label": "Bonus room (secret room under mailbox)", "theme": "room", "music": "burrow", "room_of": "1-1"}
+  ]
+}

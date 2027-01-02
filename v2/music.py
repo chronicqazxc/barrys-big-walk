@@ -11,6 +11,8 @@ def seq(txt, d):
 
 # duty: 0x30 = 12.5% (thin, edgy), 0x70 = 25%, 0xB0 = 50% (round, soft)
 TUNES = {}
+import manifest
+
 def tune(key, title, d, duty, vol, mel, bass, decay=3):     # decay = frames per volume step (bigger = longer notes)
     m, b = seq(mel, d), seq(bass, d)
     assert sum(x for _, x in m) == sum(x for _, x in b), (key, sum(x for _, x in m) // d, sum(x for _, x in b) // d)
@@ -86,5 +88,5 @@ tune('dash', 'Tomato dash - rush', 5, 0x70, 10,
      """C3 C4 C3 C4 C3 C4 C3 C4   D3 D4 D3 D4 D3 D4 D3 D4   E3 E4 E3 E4 E3 E4 E3 E4   F3 F4 F3 F4 G3 G4 G3 G4""")
 
 ORDER = ['title', 'park', 'light', 'burrow', 'dash', 'tunnel', 'heights', 'boss']   # song numbers in the ROM
-# which tune each built map plays (order = map ids in the game: 0 = 1-1, 1 = secret room)
-MAP_MUSIC = ['park', 'burrow']   # stage 2, when its map is added, plays 'light'
+# which tune each built map plays: 'music' in data/maps.json (order = map ids in the game).  'light' is kept for stage 2.
+MAP_MUSIC = [m['music'] for m in manifest.MAPS]

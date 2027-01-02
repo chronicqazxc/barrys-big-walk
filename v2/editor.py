@@ -16,11 +16,9 @@ DATA = os.path.join(HERE, "data")
 HIST = os.path.join(HERE, "build", "editor_history")
 PAGE = os.path.join(HERE, "editor.html")
 ART_PAGE = os.path.join(HERE, "art_editor.html")
-PREVIEWS = ("level_1-1.png", "level_room1.png", "enemy_preview.png")
 ROM = os.path.join(HERE, "build", "barrys_big_walk.nes")
 BASH = r"C:\Program Files\Git\bin\bash.exe"
 PORT = 8768
-MAPS = ("1-1", "room1")
 ROWS = 13
 # parts whose size the game fixes (cell art); the others (scenery) may be resized in the editor
 FIXED = {"grass": (16, 32), "brick": (16, 16), "stone": (16, 16), "paw_box": (16, 16), "used_box": (16, 16),
@@ -28,8 +26,12 @@ FIXED = {"grass": (16, 32), "brick": (16, 16), "stone": (16, 16), "paw_box": (16
 
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
+import manifest  # noqa: E402
 from nesart.nes import NESPAL  # noqa: E402
 import v2art  # noqa: E402
+
+PREVIEWS = tuple(f"level_{m}.png" for m in manifest.IDS) + ("enemy_preview.png",)
+MAPS = tuple(manifest.IDS)
 
 
 def path(name):
@@ -164,7 +166,7 @@ class H(BaseHTTPRequestHandler):
             pj = read("parts.json")
             return self.send(200, {
                 "nes": ["%06x" % c for c in NESPAL], "bg": [list(x) for x in v2art.BG], "spr": [list(x) for x in v2art.SPR], "sky": v2art.SKY_DAY, "palette": pj["palette"], "parts": pj["parts"], "fixed": FIXED,
-                "sprites": read("sprites.json"), "levels": {m: read(f"level_{m}.json") for m in MAPS}})
+                "sprites": read("sprites.json"), "maps": manifest.MAPS, "levels": {m: read(f"level_{m}.json") for m in MAPS}})
         self.send(404, {"error": "not found"})
 
     def do_PUT(self):

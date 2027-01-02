@@ -1,6 +1,8 @@
 # Maps of the new game: stage 1-1 "Morning Park" (Figma layout v3) and its secret room.
 # Columns run left to right, rows 0 (top, just under the HUD) to 12; the floor surface is row 11.
-import json, os
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import manifest
 ROWS = 13
 
 # object types (same numbers as game.c)
@@ -10,7 +12,6 @@ PARK, BURROW = 0, 8
 F_SWIM = 1
 B_ROOM, B_EXIT = 0, 4
 HIGH, MID, LOW = 2, 1, 0
-RA = 1                              # map id of the secret room
 
 CH = {'S': 'BRICK', '?': 'BOXB', 'T': 'BOXT', 'M': 'MULTI', 'B': 'BALLB', 'X': 'HIDGOLD', 'o': 'BONE'}
 
@@ -74,7 +75,6 @@ class Map:
 
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
-MAP_FILES = ('1-1', 'room1')
 
 
 def load(mid):
@@ -94,7 +94,7 @@ def load(mid):
 
 
 def build():
-    return [load(mid).finish() for mid in MAP_FILES]
+    return [load(mid).finish() for mid in manifest.IDS]
 
 
 # ================================================================ validator
@@ -296,6 +296,9 @@ def validate(maps, deep=True, only=None):
             if len([o for o in m.objs if c <= o[0] < c + 16]) > 5:
                 errs.append('%s: too many objects in the window at %d' % (m.name, c))
                 break
+        for b in m.burrows:                       # a mailbox may only lead into a room this stage owns
+            if b[1] == B_ROOM and (b[2] >= len(manifest.MAPS) or manifest.MAPS[b[2]].get('room_of') != manifest.IDS[i]):
+                errs.append('%s: burrow at column %d leads to map %d, not one of its rooms' % (m.name, b[0], b[2]))
         if not deep:
             continue
         targets = [('goal', m.goal)] if m.goal != 255 else []
