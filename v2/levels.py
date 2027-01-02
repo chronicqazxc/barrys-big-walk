@@ -103,7 +103,7 @@ DEADLY = set()
 
 
 def reachable(m, start_col, run, targets):
-    """Port of game.c player_update (terrain only) searched breadth first.  Lifts count as one-way ledges over
+    """Port of src/player_move.c player_update (terrain only) searched breadth first.  Lifts count as one-way ledges over
     their whole travel, enemies and wheels are ignored.  Returns the targets that can NOT be reached."""
     swim = m.flags & F_SWIM
     oneway = set()
