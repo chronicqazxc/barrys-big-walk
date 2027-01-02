@@ -1,19 +1,4 @@
-# build intermediates (rebuild with: sh build.sh)
-build/*.o
-build/*.s
-build/map.txt
-build/labels.txt
-# test output
-test/shots/
-test/*.log
-# early browser-game drafts (not part of the NES project)
-preview.png
-sprite_preview.py
-sprites_draft.js
-build/sprite_history/
-# Claude Code runtime lock
-.claude/scheduled_tasks.lock
-# new game (v2): local build output
+# build intermediates and test output (rebuild with: sh v2/build.sh)
 v2/build/
 v2/test/shots/
 __pycache__/
@@ -23,3 +8,5 @@ v2/ai/build/
 v2/ai/runs/
 v2/ai/node_modules/
 v2/ai/.venv/
+# Claude Code runtime lock
+.claude/scheduled_tasks.lock
